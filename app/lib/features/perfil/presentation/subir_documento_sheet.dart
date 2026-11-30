@@ -31,28 +31,48 @@ class _SubirDocumento extends ConsumerStatefulWidget {
 
 class _SubirDocumentoState extends ConsumerState<_SubirDocumento> {
   ArchivoElegido? _archivo;
+
+  /// Hasta cuándo vale (solo si el documento vence).
+  DateTime? _venceEn;
+  String? _errorFecha;
   bool _enviando = false;
   String? _error;
 
   Future<void> _subir() async {
     if (_archivo == null) {
-      setState(() => _error = widget.faltante.documento == 'foto_rostro' ? 'Tómate la foto primero.' : 'Elige la foto primero.');
+      setState(
+        () =>
+            _error = widget.faltante.documento == 'foto_rostro' ? 'Tómate la foto primero.' : 'Elige la foto primero.',
+      );
+      return;
+    }
+    if (widget.faltante.pideVencimiento && _venceEn == null) {
+      setState(() => _errorFecha = 'Escribe hasta cuándo vale el documento.');
       return;
     }
     setState(() {
       _enviando = true;
       _error = null;
+      _errorFecha = null;
     });
     try {
-      await ref.read(perfilRepositoryProvider).subirDocumento(
+      await ref
+          .read(perfilRepositoryProvider)
+          .subirDocumento(
             widget.faltante.documento!,
             _archivo!,
             negocioId: widget.faltante.negocioId,
             vehiculoId: widget.faltante.vehiculoId,
+            venceEn: widget.faltante.pideVencimiento ? _venceEn : null,
           );
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.errorDe('archivo') ?? e.mensaje);
+      if (mounted) {
+        setState(() {
+          _errorFecha = e.errorDe('vence_en');
+          _error = e.errorDe('archivo') ?? (_errorFecha == null ? e.mensaje : null);
+        });
+      }
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -79,16 +99,25 @@ class _SubirDocumentoState extends ConsumerState<_SubirDocumento> {
           Text(
             selfie
                 ? 'Tómate una foto de frente, con buena luz y sin lentes ni gorra. La compararemos con la foto '
-                    'de tu carnet. Solo la ve el equipo de MDR Market.'
+                      'de tu carnet. Solo la ve el equipo de MDR Market.'
                 : [
                     // Ej. licencia de funcionamiento: qué es y qué debe decir.
                     if (widget.faltante.ayuda case final ayuda? when ayuda.isNotEmpty) '$ayuda.',
                     'Que se lea bien y sin reflejos. Solo lo ve el equipo de MDR Market.',
                   ].join('\n\n'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
+          if (widget.faltante.vencido) ...[
+            const SizedBox(height: AppEspacios.s),
+            Text(
+              'Este documento venció. Sube el nuevo.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: AppEspacios.m),
           SelectorFoto(
             valor: _archivo,
@@ -101,6 +130,24 @@ class _SubirDocumentoState extends ConsumerState<_SubirDocumento> {
               _error = null;
             }),
           ),
+          if (widget.faltante.pideVencimiento) ...[
+            const SizedBox(height: AppEspacios.m),
+            CampoFecha(
+              key: const Key('campo-vence-en'),
+              etiqueta: '¿Hasta cuándo vale?',
+              ayuda: '¿Hasta cuándo vale?',
+              valor: _venceEn,
+              error: _errorFecha,
+              // Solo fechas futuras (desde mañana).
+              primera: hoySinHora().add(const Duration(days: 1)),
+              ultima: DateTime(hoySinHora().year + 20, 12, 31),
+              inicial: DateTime(hoySinHora().year + 1, hoySinHora().month, hoySinHora().day),
+              alElegir: (f) => setState(() {
+                _venceEn = f;
+                _errorFecha = null;
+              }),
+            ),
+          ],
           const SizedBox(height: AppEspacios.l),
           BotonPrincipal(texto: 'Subir foto', icono: Icons.upload_outlined, cargando: _enviando, onPressed: _subir),
         ],

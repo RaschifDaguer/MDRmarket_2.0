@@ -24,6 +24,15 @@ abstract final class Formato {
     return DateTime.tryParse('$valor')?.toLocal();
   }
 
+  /// Fecha sin hora ("2026-11-12", o con hora: se ignora) → día, mes y año tal cual,
+  /// sin pasarla a la hora del teléfono (un cumpleaños no cambia de día).
+  static DateTime? soloFecha(Object? valor) {
+    final texto = '${valor ?? ''}';
+    if (texto.length < 10) return null;
+    final f = DateTime.tryParse(texto.substring(0, 10));
+    return f == null ? null : DateTime(f.year, f.month, f.day);
+  }
+
   static String _dos(int n) => n.toString().padLeft(2, '0');
 
   /// "09/10/2026"

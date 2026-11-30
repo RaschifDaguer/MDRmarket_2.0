@@ -75,7 +75,7 @@ void main() {
     });
 
     testWidgets('no pide el carnet si ya lo subió', (tester) async {
-      await abrirConFalsos(tester, const RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
+      await abrirConFalsos(tester, RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
       expect(find.text('Verifica tu identidad'), findsNothing);
       // NIT y nombre para facturas (razón social) son opcionales.
       expect(find.text('Datos para facturas'), findsOneWidget);
@@ -84,14 +84,14 @@ void main() {
     });
 
     testWidgets('muestra los rubros de la API', (tester) async {
-      await abrirConFalsos(tester, const RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
+      await abrirConFalsos(tester, RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
       await tester.tap(find.text('Rubro'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Salud y Belleza'), findsWidgets);
     });
 
     testWidgets('sin mapa, ofrece el GPS', (tester) async {
-      await abrirConFalsos(tester, const RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
+      await abrirConFalsos(tester, RegistrarNegocioScreen(), overrides: overridesFalsos(usuario: cliente));
       expect(find.text('Usar mi ubicación'), findsOneWidget);
     });
   });
@@ -100,7 +100,7 @@ void main() {
     testWidgets('invita a registrar un negocio si no tiene', (tester) async {
       await abrirConFalsos(
         tester,
-        const CuentaView(usuario: cliente),
+        CuentaView(usuario: cliente),
         overrides: overridesFalsos(usuario: cliente),
       );
       expect(find.text('¿Tienes un negocio?'), findsOneWidget);
@@ -109,7 +109,7 @@ void main() {
     testWidgets('no lo muestra si ya es comerciante', (tester) async {
       await abrirConFalsos(
         tester,
-        const CuentaView(usuario: comerciante),
+        CuentaView(usuario: comerciante),
         overrides: overridesFalsos(usuario: comerciante),
       );
       expect(find.text('¿Tienes un negocio?'), findsNothing);
@@ -121,7 +121,7 @@ void main() {
       testWidgets('negocio en revisión con lo que falta', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioComerciante(usuario: comerciante),
+          InicioComerciante(usuario: comerciante),
           overrides: overridesFalsos(
             usuario: comerciante,
             negocios: const [negocioEnRevision],
@@ -140,7 +140,7 @@ void main() {
       testWidgets('negocio activo al que le falta la selfie', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioComerciante(usuario: comerciante),
+          InicioComerciante(usuario: comerciante),
           overrides: overridesFalsos(
             usuario: comerciante,
             negocios: const [negocioAprobado],
@@ -157,7 +157,7 @@ void main() {
       testWidgets('negocio activo: números del día y sin faltantes', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioComerciante(usuario: comerciante),
+          InicioComerciante(usuario: comerciante),
           overrides: overridesFalsos(usuario: comerciante, negocios: const [negocioAprobado]),
           tema: tema,
         );
@@ -194,7 +194,7 @@ void main() {
       testWidgets('sin negocio: botón para registrarlo', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioComerciante(usuario: comerciante),
+          InicioComerciante(usuario: comerciante),
           overrides: overridesFalsos(usuario: comerciante),
           tema: tema,
         );

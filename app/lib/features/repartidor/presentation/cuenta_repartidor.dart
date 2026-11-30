@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_espacios.dart';
@@ -44,6 +45,14 @@ class CuentaRepartidor extends ConsumerWidget {
                 const SizedBox(height: AppEspacios.m),
                 const Card(child: SelectorTema()),
                 const SizedBox(height: AppEspacios.m),
+                OutlinedButton.icon(
+                  key: const Key('repartidor-documentos'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => context.push('/repartidor/documentos'),
+                  icon: const Icon(Icons.badge_outlined),
+                  label: const Text('Mis documentos'),
+                ),
+                const SizedBox(height: AppEspacios.s),
                 OutlinedButton.icon(
                   key: const Key('repartidor-a-cliente'),
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),

@@ -9,6 +9,8 @@ import '../../../core/widgets/widgets.dart';
 import '../../auth/domain/usuario.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../perfil/data/perfil_repository.dart';
+import '../../perfil/presentation/fecha_nacimiento.dart';
+import '../../../core/formato/formato.dart';
 import '../data/repartidor_repository.dart';
 import '../domain/repartidor.dart';
 import '../domain/tipo_vehiculo.dart';
@@ -36,6 +38,13 @@ class _RegistrarRepartidorScreenState extends ConsumerState<RegistrarRepartidorS
   final _ciNumero = TextEditingController();
 
   TipoVehiculo? _tipo;
+
+  /// Fecha de nacimiento que eligió (si la cuenta todavía no la tiene).
+  DateTime? _fechaNacimiento;
+
+  /// Se mostró el campo de la fecha. Se queda a la vista aunque ya se haya
+  /// guardado, para poder mostrar debajo el error de la edad.
+  bool? _pidioFecha;
 
   /// Paso 1 "Tus datos", paso 2 "Tu vehículo" (el 3, los documentos, es la
   /// pantalla "En revisión").
@@ -81,17 +90,19 @@ class _RegistrarRepartidorScreenState extends ConsumerState<RegistrarRepartidorS
     final mensajero = ScaffoldMessenger.of(context);
     final faltaApellido = (usuario.apellido ?? '').trim().isEmpty;
     final faltaCi = (usuario.ciNumero ?? '').trim().isEmpty;
+    final faltaFecha = usuario.fechaNacimiento == null;
     setState(() => _enviando = true);
 
     try {
       // 1. Cuentas antiguas: completar apellido o CI.
-      if (!conVehiculo && (faltaApellido || faltaCi)) {
+      if (!conVehiculo && (faltaApellido || faltaCi || faltaFecha)) {
         ref
             .read(authControllerProvider.notifier)
             .actualizarUsuario(
               await ref.read(perfilRepositoryProvider).actualizar({
                 if (faltaApellido) 'apellido': _apellido.text.trim(),
                 if (faltaCi) 'ci_numero': _ciNumero.text.trim(),
+                if (faltaFecha && _fechaNacimiento != null) 'fecha_nacimiento': Formato.fechaApi(_fechaNacimiento!),
               }),
             );
       }
@@ -123,6 +134,12 @@ class _RegistrarRepartidorScreenState extends ConsumerState<RegistrarRepartidorS
         _temblores++;
         _errores = {for (final campo in e.errores.keys) campo: e.errorDe(campo)!};
         if (_errores.isEmpty) _errorGeneral = e.mensaje;
+        // Los datos de la persona están en el paso 1: se vuelve ahí para ver el error.
+        if (_pidioFecha == true && _errores.containsKey('fecha_nacimiento')) {
+          _paso = 1;
+        } else if (_errores.containsKey('fecha_nacimiento')) {
+          _errorGeneral = _errores['fecha_nacimiento'];
+        }
       });
       return;
     }
@@ -589,7 +606,8 @@ class _RegistrarRepartidorScreenState extends ConsumerState<RegistrarRepartidorS
   List<Widget> _seccionPersona(Usuario usuario) {
     final faltaApellido = (usuario.apellido ?? '').trim().isEmpty;
     final faltaCi = (usuario.ciNumero ?? '').trim().isEmpty;
-    if (!faltaApellido && !faltaCi) return const [];
+    final faltaFecha = (_pidioFecha ??= usuario.fechaNacimiento == null);
+    if (!faltaApellido && !faltaCi && !faltaFecha) return const [];
     const espacio = SizedBox(height: 14);
 
     return [
@@ -621,6 +639,25 @@ class _RegistrarRepartidorScreenState extends ConsumerState<RegistrarRepartidorS
                   return RegExp(r'^\d{4,12}$').hasMatch(v!.trim()) ? null : 'Solo números';
                 },
               ),
+            if (faltaFecha) ...[
+              if (faltaApellido || faltaCi) espacio,
+              CampoFechaNacimiento(
+                key: const Key('campo-fecha-nacimiento'),
+                valor: _fechaNacimiento,
+                error: _errores['fecha_nacimiento'],
+                alElegir: (f) => setState(() {
+                  _fechaNacimiento = f;
+                  _errores = {..._errores}..remove('fecha_nacimiento');
+                }),
+              ),
+              const SizedBox(height: AppEspacios.xs),
+              Text(
+                'Hay que tener 18 años o más para repartir. La pedimos una sola vez.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),

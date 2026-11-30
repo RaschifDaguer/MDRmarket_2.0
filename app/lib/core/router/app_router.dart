@@ -31,6 +31,7 @@ import '../../features/repartidor/presentation/entregar_pin_screen.dart';
 import '../../features/repartidor/presentation/navegacion_screen.dart';
 import '../../features/repartidor/presentation/pedido_actual_screen.dart';
 import '../../features/repartidor/presentation/registrar_repartidor_screen.dart';
+import '../../features/repartidor/presentation/revision_repartidor.dart';
 import '../../features/terminos/presentation/terminos_screen.dart';
 
 /// Número de la ruta (ej. /producto/12 → 12).
@@ -78,6 +79,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/registrar-repartidor', builder: (_, _) => const RegistrarRepartidorScreen()),
 
       // Repartidor (el pedido que lleva)
+      GoRoute(path: '/repartidor/documentos', builder: (_, _) => const DocumentosRepartidorScreen()),
       GoRoute(path: '/repartidor/pedido', builder: (_, _) => const PedidoActualScreen()),
       GoRoute(path: '/repartidor/entregar', builder: (_, _) => const EntregarPinScreen()),
       // Modo GPS ("Cómo llegar"): la ruta por las calles, dentro de la app.

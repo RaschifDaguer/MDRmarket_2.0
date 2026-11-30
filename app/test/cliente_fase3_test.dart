@@ -98,7 +98,7 @@ void main() {
     final preferencias = PreferenciasEnMemoria();
     await abrirConFalsos(
       tester,
-      const CuentaView(usuario: cliente),
+      CuentaView(usuario: cliente),
       overrides: overridesFalsos(usuario: cliente, preferencias: preferencias),
     );
 
@@ -196,7 +196,7 @@ void main() {
   });
 
   testWidgets('tienda: tiempo y envío hasta la dirección del cliente', (tester) async {
-    await abrirConFalsos(tester, const TiendaScreen(tiendaId: 5), overrides: overridesFalsos(usuario: cliente));
+    await abrirConFalsos(tester, TiendaScreen(tiendaId: 5), overrides: overridesFalsos(usuario: cliente));
     expect(find.text('Llega en 30–40 min'), findsOneWidget);
     expect(find.text('Envío Bs 5,00'), findsOneWidget);
     expect(tester.takeException(), isNull);

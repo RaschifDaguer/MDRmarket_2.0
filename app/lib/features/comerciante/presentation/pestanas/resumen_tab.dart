@@ -14,6 +14,7 @@ import '../../../inicio/presentation/widgets/plantilla_vista.dart';
 import '../../../inicio/presentation/widgets/tarjeta_rol.dart';
 import '../../../perfil/data/perfil_repository.dart';
 import '../../../perfil/domain/faltante.dart';
+import '../../../perfil/presentation/fecha_nacimiento.dart';
 import '../../../perfil/presentation/subir_documento_sheet.dart';
 import '../../data/mi_negocio_repository.dart';
 import '../../data/negocio_repository.dart';
@@ -519,9 +520,13 @@ class _TarjetaFaltantes extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: AppEspacios.xs),
               child: Row(
                 children: [
-                  Icon(Icons.radio_button_unchecked, size: 18, color: c.outline),
+                  Icon(
+                    f.vencido ? Icons.event_busy_outlined : Icons.radio_button_unchecked,
+                    size: 18,
+                    color: f.vencido ? c.error : c.outline,
+                  ),
                   const SizedBox(width: AppEspacios.s + 2),
-                  Expanded(child: Text(f.texto, style: textos.bodyMedium)),
+                  Expanded(child: Text(f.texto, style: textos.bodyMedium?.copyWith(color: f.vencido ? c.error : null))),
                   if (f.esDocumento)
                     FilledButton.tonalIcon(
                       style: _compacto,
@@ -531,7 +536,14 @@ class _TarjetaFaltantes extends ConsumerWidget {
                         }
                       },
                       icon: const Icon(Icons.upload_outlined, size: 18),
-                      label: const Text('Subir'),
+                      label: Text(f.vencido ? 'Subir de nuevo' : 'Subir'),
+                    )
+                  else if (f.esFechaNacimiento)
+                    FilledButton.tonal(
+                      key: const Key('completar-fecha_nacimiento'),
+                      style: _compacto,
+                      onPressed: () => pedirFechaNacimiento(context, ref, rol: 'comerciante'),
+                      child: const Text('Completar'),
                     )
                   else if (f.codigo == 'apellido' || f.codigo == 'ci_numero')
                     FilledButton.tonal(

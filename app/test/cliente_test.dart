@@ -154,7 +154,7 @@ void main() {
 
   testWidgets('el pedido con QR sin pagar ofrece pagarlo', (tester) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(metodoPago: 'qr', acciones: const [EstadoPedido.cancelado]));
-    await abrirConFalsos(tester, const PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
 
     expect(find.byKey(const Key('falta-pagar-qr')), findsOneWidget);
     expect(find.byKey(const Key('pagar-qr')), findsOneWidget);
@@ -183,7 +183,7 @@ void main() {
 
   testWidgets('cancelar un pedido pendiente', (tester) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(acciones: const [EstadoPedido.cancelado]));
-    await abrirConFalsos(tester, const PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
 
     expect(find.text('4821'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('cancelar-pedido')), 300,
@@ -201,7 +201,7 @@ void main() {
 
   testWidgets('un pedido entregado se puede calificar', (tester) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(estado: EstadoPedido.entregado));
-    await abrirConFalsos(tester, const PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
 
     expect(find.byKey(const Key('calificar-negocio')), findsOneWidget);
     // Más abajo (arriba están calificar al repartidor y "¿Todo llegó como esperabas?").

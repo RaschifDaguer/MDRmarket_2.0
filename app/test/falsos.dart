@@ -15,6 +15,7 @@ import 'package:mdrmarket/core/network/api_exception.dart';
 import 'package:mdrmarket/core/network/pagina.dart';
 import 'package:mdrmarket/core/storage/preferencias.dart';
 import 'package:mdrmarket/core/theme/app_theme.dart';
+import 'package:mdrmarket/core/widgets/widgets.dart';
 import 'package:mdrmarket/features/auth/domain/usuario.dart';
 import 'package:mdrmarket/features/auth/presentation/auth_controller.dart';
 import 'package:mdrmarket/features/carrito/domain/carrito.dart';
@@ -58,7 +59,11 @@ class SesionFalsa extends AuthController {
   Future<Usuario?> build() async => _usuario;
 }
 
-const cliente = Usuario(
+/// Fecha de nacimiento de los usuarios de prueba (mayores de edad).
+final _nacimientoDePrueba = DateTime(1995, 5, 20);
+
+/// Un cliente que todavía no dio su fecha de nacimiento (cuenta antigua).
+final clienteSinFecha = Usuario(
   id: 1,
   nombre: 'Marta',
   apellido: 'Suárez',
@@ -69,12 +74,25 @@ const cliente = Usuario(
   vistaGuardada: 'cliente',
 );
 
-const comerciante = Usuario(
+final cliente = Usuario(
   id: 1,
   nombre: 'Marta',
   apellido: 'Suárez',
   email: 'marta@correo.com',
   ciNumero: '7654321',
+  fechaNacimiento: _nacimientoDePrueba,
+  telefono: '70012345',
+  vistas: [Vista.cliente],
+  vistaGuardada: 'cliente',
+);
+
+final comerciante = Usuario(
+  id: 1,
+  nombre: 'Marta',
+  apellido: 'Suárez',
+  email: 'marta@correo.com',
+  ciNumero: '7654321',
+  fechaNacimiento: _nacimientoDePrueba,
   vistas: [Vista.cliente, Vista.comerciante],
   vistaGuardada: 'comerciante',
 );
@@ -597,19 +615,24 @@ class MiNegocioFalso extends MiNegocioRepository {
     return pedidoMostrado!;
   }
 
+  /// Documentos que devuelve la API (si no se pone, los de siempre).
+  List<DocumentoSubido>? misDocumentos;
+
   @override
-  Future<List<DocumentoSubido>> documentos() async => const [
-    DocumentoSubido(id: 1, tipo: 'nit', nombre: 'NIT', estado: 'aprobado', negocioId: 5),
-    DocumentoSubido(
-      id: 2,
-      tipo: 'licencia_funcionamiento',
-      nombre: 'Licencia de funcionamiento',
-      estado: 'rechazado',
-      observacion: 'La foto está borrosa',
-      negocioId: 5,
-    ),
-    DocumentoSubido(id: 3, tipo: 'ci_anverso', nombre: 'Carnet (frente)', estado: 'pendiente'),
-  ];
+  Future<List<DocumentoSubido>> documentos() async =>
+      misDocumentos ??
+      const [
+        DocumentoSubido(id: 1, tipo: 'nit', nombre: 'NIT', estado: 'aprobado', negocioId: 5),
+        DocumentoSubido(
+          id: 2,
+          tipo: 'licencia_funcionamiento',
+          nombre: 'Licencia de funcionamiento',
+          estado: 'rechazado',
+          observacion: 'La foto está borrosa',
+          negocioId: 5,
+        ),
+        DocumentoSubido(id: 3, tipo: 'ci_anverso', nombre: 'Carnet (frente)', estado: 'pendiente'),
+      ];
 
   @override
   Future<Pagina<Pedido>> pedidos(int negocioId, String grupo, {int pagina = 1}) async =>
@@ -682,12 +705,13 @@ class MiNegocioFalso extends MiNegocioRepository {
   ];
 }
 
-const repartidorEnRevision = Usuario(
+final repartidorEnRevision = Usuario(
   id: 1,
   nombre: 'Diego',
   apellido: 'Rodríguez',
   email: 'diego@correo.com',
   ciNumero: '1234567',
+  fechaNacimiento: _nacimientoDePrueba,
   vistas: [Vista.cliente, Vista.repartidor],
   vistaGuardada: 'repartidor',
   estadoRepartidor: 'pendiente',
@@ -731,12 +755,15 @@ const faltaMoto = [
 ];
 
 class RepartidorFalso extends RepartidorRepository {
-  RepartidorFalso({this.perfil, this.errorVehiculo}) : super(Dio());
+  RepartidorFalso({this.perfil, this.errorVehiculo, this.errorSolicitar}) : super(Dio());
 
   PerfilRepartidor? perfil;
 
   /// Si se pone, registrar el vehículo falla con este error (ej. placa repetida).
   final ApiException? errorVehiculo;
+
+  /// Si se pone, enviar la solicitud falla con este error (ej. es menor de edad).
+  final ApiException? errorSolicitar;
   int solicitudes = 0;
   final vehiculos = <DatosVehiculo>[];
 
@@ -748,6 +775,7 @@ class RepartidorFalso extends RepartidorRepository {
 
   @override
   Future<PerfilRepartidor> solicitar() async {
+    if (errorSolicitar != null) throw errorSolicitar!;
     solicitudes++;
     return perfil = const PerfilRepartidor(estado: 'pendiente');
   }
@@ -769,8 +797,12 @@ class RepartidorFalso extends RepartidorRepository {
   ApiException? errorAceptar;
   final pinesProbados = <String>[];
 
+  /// Si se pone, conectarse falla con este error (ej. "Tu licencia de conducir venció…").
+  ApiException? errorDisponible;
+
   @override
   Future<bool> ponerDisponible(bool disponible, {Coordenada? ubicacion}) async {
+    if (errorDisponible != null) throw errorDisponible!;
     perfil = PerfilRepartidor(estado: perfil?.estado ?? 'aprobado', disponible: disponible);
     return disponible;
   }
@@ -862,12 +894,13 @@ final gananciasDePrueba = Ganancias(
   ],
 );
 
-const repartidorAprobado = Usuario(
+final repartidorAprobado = Usuario(
   id: 3,
   nombre: 'Diego',
   apellido: 'Rodríguez',
   email: 'diego@correo.com',
   ciNumero: '1234567',
+  fechaNacimiento: _nacimientoDePrueba,
   vistas: [Vista.cliente, Vista.repartidor],
   vistaGuardada: 'repartidor',
   estadoRepartidor: 'aprobado',
@@ -912,12 +945,14 @@ List overridesFalsos({
   NotificacionesFalso? notificaciones,
   Preferencias? preferencias,
   List<DocumentoSubido> documentos = const [],
+  PerfilFalso? perfil,
   Stream<LecturaGps> Function()? fuenteGps,
   MapasFalso? mapas,
   Future<void> Function(LecturaGps)? abrirAjustesGps,
   Future<Coordenada?> Function()? leerGpsUnaVez,
 }) => [
   repartidorRepositoryProvider.overrideWithValue(repartidor ?? RepartidorFalso()),
+  if (perfil != null) perfilRepositoryProvider.overrideWithValue(perfil),
   // Ruta por las calles y dirección de un punto, sin internet.
   mapasRepositoryProvider.overrideWithValue(mapas ?? MapasFalso()),
   // Sin pantalla encendida ni ajustes del teléfono en las pruebas.
@@ -943,7 +978,74 @@ List overridesFalsos({
   misDocumentosProvider.overrideWith((ref) async => documentos),
   terminosProvider.overrideWith((ref) async => terminosDePrueba),
   elegirFotoProvider.overrideWithValue(() async => fotoDePrueba),
+  // La foto del carnet, la selfie… (sin galería ni cámara).
+  elegirArchivoProvider.overrideWithValue(({bool camara = false, bool frontal = false}) async => fotoDePrueba),
 ];
+
+/// Datos personales y documentos sin internet: guarda lo que se envía.
+class PerfilFalso extends PerfilRepository {
+  PerfilFalso(this.usuario) : super(Dio());
+
+  /// El usuario que devuelve `PUT /me` (con lo que se le pase encima).
+  Usuario usuario;
+
+  /// Si se pone, `PUT /me` falla con este error (ej. 422 en `fecha_nacimiento`).
+  ApiException? errorActualizar;
+
+  /// Si se pone, subir un documento falla con este error (ej. 422 en `vence_en`).
+  ApiException? errorSubir;
+
+  /// Lo que se mandó a `PUT /me`.
+  final actualizaciones = <Map<String, dynamic>>[];
+
+  /// Lo que se subió: tipo y hasta cuándo vale.
+  final subidos = <({String tipo, DateTime? venceEn})>[];
+
+  @override
+  Future<Usuario> actualizar(Map<String, dynamic> datos) async {
+    if (errorActualizar != null) throw errorActualizar!;
+    actualizaciones.add(datos);
+    final u = usuario;
+    return usuario = Usuario(
+      id: u.id,
+      nombre: u.nombre,
+      apellido: datos['apellido'] as String? ?? u.apellido,
+      email: u.email,
+      telefono: u.telefono,
+      ciNumero: datos['ci_numero'] as String? ?? u.ciNumero,
+      fechaNacimiento: Formato.soloFecha(datos['fecha_nacimiento']) ?? u.fechaNacimiento,
+      vistas: u.vistas,
+      vistaGuardada: u.vistaGuardada,
+      estadoRepartidor: u.estadoRepartidor,
+    );
+  }
+
+  @override
+  Future<void> subirDocumento(
+    String tipo,
+    ArchivoElegido archivo, {
+    int? negocioId,
+    int? vehiculoId,
+    DateTime? venceEn,
+  }) async {
+    if (errorSubir != null) throw errorSubir!;
+    subidos.add((tipo: tipo, venceEn: venceEn));
+  }
+}
+
+/// Un 422 como lo manda Laravel: un mensaje por campo.
+ApiException error422(String campo, String mensaje) => ApiException(
+  'Datos inválidos',
+  statusCode: 422,
+  errores: {
+    campo: [mensaje],
+  },
+);
+
+/// Cambia el calendario por una fecha fija (sin abrir el selector de fechas).
+Object fechaElegida(DateTime? fecha) => elegirFechaProvider.overrideWithValue(
+  (context, {required inicial, required primera, required ultima, ayuda}) async => fecha,
+);
 
 /// Rutas y direcciones sin internet. Por defecto no hay servicio de rutas (la
 /// app usa una línea recta, como antes) y la dirección es "Calle Libertad 123".
@@ -988,20 +1090,26 @@ Ruta rutaEnL(List<Coordenada> puntos) {
   for (var t = 0; t < puntos.length - 1; t++) {
     final a = puntos[t], b = puntos[t + 1];
     final codo = Coordenada(a.latitud, b.longitud);
-    pasos.add(PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t),
+    );
     linea.add(codo);
-    pasos.add(PasoRuta(
-      instruccion: 'Gira a la derecha hacia Av. Busch',
-      tipo: 'turn',
-      modificador: 'right',
-      calle: 'Av. Busch',
-      punto: codo,
-      indice: linea.length - 1,
-      tramo: t,
-    ));
+    pasos.add(
+      PasoRuta(
+        instruccion: 'Gira a la derecha hacia Av. Busch',
+        tipo: 'turn',
+        modificador: 'right',
+        calle: 'Av. Busch',
+        punto: codo,
+        indice: linea.length - 1,
+        tramo: t,
+      ),
+    );
     linea.add(b);
     fines.add(linea.length - 1);
-    pasos.add(PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t),
+    );
   }
   final recta = Ruta.recta(linea);
   return Ruta(

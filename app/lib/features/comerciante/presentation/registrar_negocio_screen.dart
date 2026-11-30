@@ -13,7 +13,9 @@ import '../../auth/domain/usuario.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../catalogo/data/catalogo_repository.dart';
 import '../../catalogo/domain/categoria.dart';
+import '../../../core/formato/formato.dart';
 import '../../perfil/data/perfil_repository.dart';
+import '../../perfil/presentation/fecha_nacimiento.dart';
 import '../data/negocio_repository.dart';
 import 'widgets/permisos_negocio.dart';
 
@@ -51,6 +53,13 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
   ArchivoElegido? _ciReverso;
   ArchivoElegido? _rostro;
 
+  /// Fecha de nacimiento que eligió (si la cuenta todavía no la tiene).
+  DateTime? _fechaNacimiento;
+
+  /// Se mostró el campo de la fecha. Se queda a la vista aunque ya se haya
+  /// guardado, para poder mostrar debajo el error de la edad.
+  bool? _pidioFecha;
+
   bool _enviando = false;
   int _temblores = 0;
   Map<String, String> _errores = {};
@@ -73,12 +82,13 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
   }
 
   /// Qué datos personales, fotos del carnet y selfie faltan (según la API).
-  ({bool apellido, bool ci, bool frente, bool reverso, bool rostro}) _pendientes(Usuario usuario) {
+  ({bool apellido, bool ci, bool fecha, bool frente, bool reverso, bool rostro}) _pendientes(Usuario usuario) {
     final faltantes = ref.read(faltantesProvider('comerciante')).value ?? const [];
     bool falta(String doc) => faltantes.any((f) => f.documento == doc);
     return (
       apellido: (usuario.apellido ?? '').trim().isEmpty,
       ci: (usuario.ciNumero ?? '').trim().isEmpty,
+      fecha: usuario.fechaNacimiento == null,
       frente: falta('ci_anverso'),
       reverso: falta('ci_reverso'),
       rostro: falta('foto_rostro'),
@@ -116,10 +126,11 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
 
     try {
       // 1. Cuentas antiguas: completar apellido o CI.
-      if (p.apellido || p.ci) {
+      if (p.apellido || p.ci || p.fecha) {
         ref.read(authControllerProvider.notifier).actualizarUsuario(await perfil.actualizar({
           if (p.apellido) 'apellido': _apellido.text.trim(),
           if (p.ci) 'ci_numero': _ciNumero.text.trim(),
+          if (p.fecha && _fechaNacimiento != null) 'fecha_nacimiento': Formato.fechaApi(_fechaNacimiento!),
         }));
       }
 
@@ -151,6 +162,10 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
             (campo == 'latitud' || campo == 'longitud' ? 'ubicacion' : campo): e.errorDe(campo)!,
         };
         if (_errores.isEmpty) _errorGeneral = e.mensaje;
+        // Si el campo de la fecha no está a la vista, el error sale arriba del botón.
+        if (_pidioFecha != true && _errores.containsKey('fecha_nacimiento')) {
+          _errorGeneral = _errores['fecha_nacimiento'];
+        }
       });
       return;
     }
@@ -508,7 +523,8 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
   /// Solo aparece si falta algo del carnet (cuentas nuevas: las fotos).
   List<Widget> _seccionCarnet(Usuario usuario) {
     final p = _pendientes(usuario);
-    if (!p.apellido && !p.ci && !p.frente && !p.reverso && !p.rostro) return const [];
+    final pideFecha = (_pidioFecha ??= p.fecha);
+    if (!p.apellido && !p.ci && !pideFecha && !p.frente && !p.reverso && !p.rostro) return const [];
     const espacio = SizedBox(height: 14);
 
     return [
@@ -547,6 +563,25 @@ class _RegistrarNegocioScreenState extends ConsumerState<RegistrarNegocioScreen>
                   if (_requerido(v, '') != null) return 'Escribe tu CI';
                   return RegExp(r'^\d{4,12}$').hasMatch(v!.trim()) ? null : 'Solo números';
                 },
+              ),
+              espacio,
+            ],
+            if (pideFecha) ...[
+              CampoFechaNacimiento(
+                key: const Key('campo-fecha-nacimiento'),
+                valor: _fechaNacimiento,
+                error: _errores['fecha_nacimiento'],
+                alElegir: (f) => setState(() {
+                  _fechaNacimiento = f;
+                  _errores = {..._errores}..remove('fecha_nacimiento');
+                }),
+              ),
+              const SizedBox(height: AppEspacios.xs),
+              Text(
+                'Hay que tener 18 años o más para registrar un negocio. La pedimos una sola vez.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
               ),
               espacio,
             ],
