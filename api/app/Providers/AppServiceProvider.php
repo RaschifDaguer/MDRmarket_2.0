@@ -73,6 +73,26 @@ class AppServiceProvider extends ServiceProvider
         // propia clave ("min:" / "dia:"); con la misma, Laravel contaría cada
         // solicitud dos veces.
 
+        // Pedir el código para recuperar la contraseña: manda un correo, así que
+        // se limita por correo y por IP (evita llenar de correos a alguien).
+        RateLimiter::for('recuperar', fn (Request $request) => [
+            Limit::perMinute(3)->by('min:'.self::ipCliente($request).mb_strtolower((string) $request->input('email'))),
+            Limit::perDay(10)->by('dia:'.self::ipCliente($request).mb_strtolower((string) $request->input('email'))),
+        ]);
+
+        // Cambiar la contraseña con el código: por IP y por correo (frena a quien
+        // prueba códigos; además el código se invalida a los 5 intentos).
+        RateLimiter::for('restablecer', fn (Request $request) => [
+            Limit::perMinute(10)->by('min:ip'.self::ipCliente($request)),
+            Limit::perMinute(5)->by('min:correo'.mb_strtolower((string) $request->input('email'))),
+        ]);
+
+        // Eliminar la cuenta desde la página web (pide correo y contraseña).
+        RateLimiter::for('eliminar-cuenta', fn (Request $request) => [
+            Limit::perMinute(5)->by('min:ip'.self::ipCliente($request)),
+            Limit::perMinute(5)->by('min:correo'.mb_strtolower((string) $request->input('email'))),
+        ]);
+
         // Crear cuentas: pocas por IP (evita cuentas falsas en masa).
         RateLimiter::for('registro', fn (Request $request) => [
             Limit::perMinute(5)->by('min:ip'.self::ipCliente($request)),
