@@ -8,6 +8,7 @@ use App\Filament\Resources\Documentos\Pages\ListDocumentos;
 use App\Filament\Resources\Documentos\Pages\ViewDocumento;
 use App\Filament\Resources\Negocios\NegocioResource;
 use App\Models\Documento;
+use App\Support\Vencimiento;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
@@ -22,6 +23,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /** Fotos de carnet, licencia, RUAT… que suben comerciantes y repartidores. */
@@ -76,6 +78,16 @@ class DocumentoResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (string $state) => Estados::DOCUMENTO[$state] ?? $state)
                     ->color(fn (string $state) => Estados::color($state)),
+                TextColumn::make('vence_en')
+                    ->label('Vence')
+                    ->state(fn (Documento $record) => Vencimiento::fecha($record)?->format('d/m/Y'))
+                    ->placeholder('—')
+                    ->sortable(),
+                TextColumn::make('vencimiento')
+                    ->label('')
+                    ->badge()
+                    ->state(fn (Documento $record) => Vencimiento::etiqueta(Vencimiento::estado($record)))
+                    ->color(fn (Documento $record) => Vencimiento::color(Vencimiento::estado($record))),
                 TextColumn::make('created_at')
                     ->label('Subido')
                     ->since()
@@ -84,6 +96,15 @@ class DocumentoResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('tipo_documento_id')->label('Tipo')->relationship('tipo', 'nombre'),
+                SelectFilter::make('vencimiento')
+                    ->label('Vencimiento')
+                    ->options(['vencido' => 'Vencidos', 'por_vencer' => 'Por vencer'])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        Vencimiento::VENCIDO => $query->whereNotNull('documento.vence_en')
+                            ->where('documento.vence_en', '<', Vencimiento::hoy()),
+                        Vencimiento::POR_VENCER => $query->whereBetween('documento.vence_en', [Vencimiento::hoy(), Vencimiento::limiteAviso()]),
+                        default => $query,
+                    }),
             ])
             ->recordActions([
                 ViewAction::make()->label('Ver'),
@@ -127,6 +148,17 @@ class DocumentoResource extends Resource
                         ->badge()
                         ->formatStateUsing(fn (string $state) => Estados::DOCUMENTO[$state] ?? $state)
                         ->color(fn (string $state) => Estados::color($state)),
+                    TextEntry::make('vence_en')
+                        ->label('Vence')
+                        ->state(fn (Documento $record) => Vencimiento::fecha($record)?->format('d/m/Y'))
+                        ->visible(fn (Documento $record) => $record->tipo?->pide_vencimiento || Vencimiento::fecha($record))
+                        ->placeholder('Sin fecha'),
+                    TextEntry::make('vencimiento')
+                        ->hiddenLabel()
+                        ->badge()
+                        ->state(fn (Documento $record) => Vencimiento::etiqueta(Vencimiento::estado($record)))
+                        ->color(fn (Documento $record) => Vencimiento::color(Vencimiento::estado($record)))
+                        ->visible(fn (Documento $record) => Vencimiento::estado($record) !== null),
                     TextEntry::make('observacion')->label('Motivo del rechazo')->visible(fn ($state) => filled($state)),
                     TextEntry::make('numero')->label('Número')->visible(fn ($state) => filled($state)),
                     // Licencias y permisos: leer el QR para verificarlos en la página de la Alcaldía.

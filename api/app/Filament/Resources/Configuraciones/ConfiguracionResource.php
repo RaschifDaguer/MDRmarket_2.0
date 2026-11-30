@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Configuraciones;
 
 use App\Filament\Resources\Configuraciones\Pages\ManageConfiguraciones;
 use App\Models\Configuracion;
+use App\Support\Bitacora;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
@@ -13,6 +14,8 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
@@ -106,7 +109,23 @@ class ConfiguracionResource extends Resource
                     ->label('Tipo')
                     ->formatStateUsing(fn (string $state) => $state === 'int' ? 'Entero' : 'Decimal'),
             ])
-            ->recordActions([EditAction::make()])
+            ->recordActions([
+                EditAction::make()->using(function (Model $record, array $data) {
+                    DB::transaction(function () use ($record, $data) {
+                        $antes = (string) $record->valor;
+                        $record->update($data);
+                        $despues = (string) $record->valor;
+                        // Solo se anota si el número cambió de verdad (8 y 8.0 son lo mismo).
+                        $igual = is_numeric($antes) && is_numeric($despues) ? (float) $antes === (float) $despues : $antes === $despues;
+                        if (! $igual) {
+                            Bitacora::anotar('configuracion_cambiada', 'configuracion', null,
+                                "{$record->clave}: de $antes a $despues");
+                        }
+                    });
+
+                    return $record;
+                }),
+            ])
             ->paginated(false);
     }
 

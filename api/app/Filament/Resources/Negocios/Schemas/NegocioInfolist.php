@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Negocios\Schemas;
 
+use App\Filament\Edad;
 use App\Filament\Estados;
+use App\Filament\Historial;
 use App\Models\Documento;
 use App\Models\Negocio;
 use App\Support\Archivos;
@@ -70,6 +72,7 @@ class NegocioInfolist
                                 ->formatStateUsing(fn (Negocio $record) => trim(
                                     $record->usuario->ci_numero.' '.$record->usuario->ci_complemento.' '.$record->usuario->ci_expedido))
                                 ->placeholder('—'),
+                            ...Edad::campos(fn (Negocio $record) => $record->usuario),
                         ]),
                 ]),
             // Licorería o farmacia: documentos extra que hay que aprobar antes que el negocio.
@@ -119,6 +122,7 @@ class NegocioInfolist
                                 ->placeholder('Archivo PDF (clic para abrir)'),
                         ]),
                 ]),
+            Historial::seccion('negocio'),
         ]);
     }
 }
