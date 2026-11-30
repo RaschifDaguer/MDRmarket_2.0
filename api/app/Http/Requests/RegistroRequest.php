@@ -22,7 +22,7 @@ class RegistroRequest extends FormRequest
             'email' => ['required', 'email', 'max:191', 'unique:usuario,email'],
             // Se escribe dos veces (password + password_confirmation) y deben
             // coincidir. Mínimo 8 caracteres con mayúscula, minúscula y número.
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->mixedCase()->numbers()],
+            'password' => ['required', 'string', 'confirmed', self::reglaPassword()],
             'ci_numero' => [
                 'required', 'string', 'max:20',
                 // El mismo número con el mismo complemento no puede repetirse.
@@ -37,6 +37,12 @@ class RegistroRequest extends FormRequest
             // pregunta al comprar bebidas alcohólicas o tabaco.
             'acepta_terminos' => ['accepted'],
         ];
+    }
+
+    /** Reglas de una contraseña nueva (registro, recuperar y cambiar contraseña). */
+    public static function reglaPassword(): Password
+    {
+        return Password::min(8)->mixedCase()->numbers();
     }
 
     public function messages(): array

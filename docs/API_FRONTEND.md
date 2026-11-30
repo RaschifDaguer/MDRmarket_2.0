@@ -138,6 +138,51 @@ si ya tiene una y manda otra distinta → **422** en `fecha_nacimiento`
 *"Tu fecha de nacimiento ya está registrada. Para corregirla, escríbenos."*
 (mandar la misma no da error). Fecha inválida → **422** *"Esa fecha de nacimiento no es válida."*.
 
+### Cuenta: contraseña y eliminar 🔒
+
+La app no tiene enlaces profundos, así que recuperar la contraseña usa un
+**código de 6 dígitos** que llega al correo (vale 15 minutos).
+
+#### `POST /auth/recuperar`
+```json
+{ "email": "lucia@correo.com" }
+```
+Siempre **200** con el mismo mensaje, exista o no la cuenta:
+`{"message":"Si el correo está registrado, te enviamos un código para cambiar tu contraseña."}`.
+Límite: 3 por minuto y 10 por día (**429** si se pasa).
+
+#### `POST /auth/restablecer`
+```json
+{ "email": "lucia@correo.com", "codigo": "483920", "password": "Nueva12345", "password_confirmation": "Nueva12345" }
+```
+Respuesta **200** `{"message":"Listo, cambiamos tu contraseña. Inicia sesión con la nueva."}`
+y se cierran todas las sesiones: la app lleva al usuario al login. La contraseña
+sigue las mismas reglas que el registro. Código malo o vencido → **422** en
+`codigo` (`"El código no es válido o ya venció."`). A los 5 códigos malos el
+código se invalida (`"Te equivocaste demasiadas veces. Pide un código nuevo."`)
+y hay que pedir otro.
+
+#### `PUT /me/password` 🔒
+```json
+{ "password_actual": "Secreta123", "password": "Nueva12345", "password_confirmation": "Nueva12345" }
+```
+Respuesta **200** `{"message":"Contraseña cambiada."}`. Las demás sesiones se
+cierran; la de este dispositivo sigue abierta. Contraseña actual mala → **422**
+en `password_actual`; la nueva igual a la actual → **422** en `password`.
+
+#### `DELETE /me` 🔒 — Eliminar mi cuenta
+```json
+{ "password": "Secreta123" }
+```
+Respuesta **200** `{"message":"Tu cuenta fue eliminada."}` y el token deja de servir
+(la app vuelve a la pantalla de inicio). Contraseña mala → **422** en `password`.
+Si tiene pedidos en curso (como cliente, como dueño de un negocio o como
+repartidor) → **422** en `cuenta` con el motivo en español; también si tiene una
+sanción vigente. Se borran sus datos personales, documentos, direcciones y
+archivos; sus negocios salen del catálogo; los pedidos y reseñas quedan a nombre
+de una cuenta anónima. Hay una página web con lo mismo en `/eliminar-cuenta`
+(para Google Play).
+
 ### `GET /me/faltantes/{rol}` 🔒
 `rol`: `repartidor` o `comerciante`. Sale de `sp_datos_faltantes`. Lista vacía = completo.
 ```json
