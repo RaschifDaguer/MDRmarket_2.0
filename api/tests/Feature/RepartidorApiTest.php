@@ -83,12 +83,17 @@ class RepartidorApiTest extends TestCase
         $faltantes->assertJsonFragment(['codigo' => "documento.soat:vehiculo$vehiculo", 'texto' => 'Foto: SOAT vigente', 'vehiculo_id' => $vehiculo]);
         $faltantes->assertJsonFragment(['codigo' => "documento.foto_placa:vehiculo$vehiculo", 'vehiculo_id' => $vehiculo]);
 
+        // La licencia y el SOAT vencen: piden la fecha al subirlos.
+        $conVencimiento = collect($faltantes->json('faltantes'))->where('pide_vencimiento', true)->pluck('documento')->sort()->values()->all();
+        $this->assertSame(['licencia_conducir', 'soat'], $conVencimiento);
+
         // Sube todo lo que pide (las fotos del vehículo, con su vehiculo_id).
         foreach ($faltantes->json('faltantes') as $falta) {
             $this->post('/api/documentos', [
                 'tipo' => $falta['documento'],
                 'vehiculo_id' => $falta['vehiculo_id'],
                 'archivo' => UploadedFile::fake()->image('foto.jpg'),
+                ...($falta['pide_vencimiento'] ? ['vence_en' => now()->addYear()->toDateString()] : []),
             ], ['Accept' => 'application/json'])
                 ->assertCreated()
                 ->assertJsonPath('vehiculo_id', $falta['vehiculo_id']);
