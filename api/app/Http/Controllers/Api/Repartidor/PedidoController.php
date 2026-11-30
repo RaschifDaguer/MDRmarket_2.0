@@ -10,6 +10,7 @@ use App\Models\Vehiculo;
 use App\Support\Archivos;
 use App\Support\Envio;
 use App\Support\FlujoPedido;
+use App\Support\Vencimientos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -40,7 +41,13 @@ class PedidoController extends Controller
         ]);
 
         // Desconectarse siempre se puede; conectarse, solo si puede repartir.
-        $repartidor = $datos['disponible'] ? $this->habilitado($request)[0] : $this->perfil($request);
+        // Con un documento vencido (licencia, SOAT) tampoco se puede conectar.
+        if ($datos['disponible']) {
+            $repartidor = $this->habilitado($request)[0];
+            Vencimientos::exigirRepartidorAlDia($request->user());
+        } else {
+            $repartidor = $this->perfil($request);
+        }
 
         $cambios = ['disponible' => $datos['disponible']];
         if (isset($datos['latitud'])) {
@@ -135,6 +142,7 @@ class PedidoController extends Controller
     public function aceptar(Request $request, Pedido $pedido): PedidoResource
     {
         [$repartidor, $vehiculo] = $this->habilitado($request, enLinea: true);
+        Vencimientos::exigirRepartidorAlDia($request->user());
 
         return new PedidoResource($this->conDetalle(FlujoPedido::aceptar($pedido, $repartidor, $vehiculo)));
     }

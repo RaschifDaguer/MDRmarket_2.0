@@ -9,6 +9,7 @@ use App\Http\Resources\NegocioResource;
 use App\Models\Categoria;
 use App\Models\Negocio;
 use App\Support\Archivos;
+use App\Support\Edad;
 use App\Support\Envio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,6 +34,8 @@ class NegocioController extends Controller
      */
     public function store(NegocioRequest $request): JsonResponse
     {
+        Edad::exigirMayor($request->user(), 'Para registrar un negocio tienes que tener 18 años o más.');
+
         // Con las casillas de licorería y farmacia (ver PermisosDelNegocio).
         $datos = $request->datosNegocio();
 

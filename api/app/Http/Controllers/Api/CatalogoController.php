@@ -13,6 +13,7 @@ use App\Models\ProductoImagen;
 use App\Models\Resena;
 use App\Support\Archivos;
 use App\Support\Envio;
+use App\Support\PermisosNegocio;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,6 +60,7 @@ class CatalogoController extends Controller
                     ->orWhere('negocio', 'like', $like)
                     ->orWhere('categoria', 'like', $like));
             });
+        PermisosNegocio::sinPermisosVencidos($consulta);
 
         match ($filtros['orden'] ?? 'populares') {
             'recientes' => $consulta->orderByDesc('id'),
@@ -74,7 +76,7 @@ class CatalogoController extends Controller
     /** GET /api/productos/{id} — detalle con todas sus fotos y las últimas reseñas. */
     public function producto(int $id): JsonResponse
     {
-        $fila = DB::table('v_catalogo_producto')->where('id', $id)->first()
+        $fila = PermisosNegocio::sinPermisosVencidos(DB::table('v_catalogo_producto')->where('id', $id))->first()
             ?? abort(404, 'Este producto ya no está disponible.');
 
         $negocio = Negocio::find($fila->negocio_id);
@@ -160,7 +162,7 @@ class CatalogoController extends Controller
                 Envio::anillo($ubicacion['latitud'], $ubicacion['longitud'])));
         }
 
-        $productos = DB::table('v_catalogo_producto')->where('negocio_id', $id)
+        $productos = PermisosNegocio::sinPermisosVencidos(DB::table('v_catalogo_producto')->where('negocio_id', $id))
             ->orderBy('categoria')->orderBy('nombre')->get();
 
         return response()->json([

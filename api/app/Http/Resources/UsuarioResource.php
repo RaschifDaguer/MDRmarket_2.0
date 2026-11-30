@@ -22,6 +22,8 @@ class UsuarioResource extends JsonResource
             'ci_numero' => $this->ci_numero,
             'ci_complemento' => $this->ci_complemento,
             'ci_expedido' => $this->ci_expedido,
+            // "aaaa-mm-dd" o null. Se escribe una sola vez (PUT /api/me).
+            'fecha_nacimiento' => $this->fecha_nacimiento?->toDateString(),
             'foto_perfil_url' => $this->foto_perfil_url,
             'rol_activo' => $this->rol_activo,
             'es_admin' => (bool) $this->es_admin,
