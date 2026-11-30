@@ -39,10 +39,31 @@ class AuthController extends AsyncNotifier<Usuario?> {
     await _repo.logout();
     state = const AsyncData(null);
   }
+
+  /// La cuenta ya no existe (o todas las sesiones se cerraron en el servidor):
+  /// borra el token y la sesión SOLO en el teléfono, sin llamar a `/auth/logout`.
+  /// [aviso] se muestra en la pantalla de inicio de sesión.
+  Future<void> cerrarSesionLocal({String? aviso}) async {
+    await _repo.cerrarSesionLocal();
+    if (aviso != null) ref.read(avisoLoginProvider.notifier).mostrar(aviso);
+    state = const AsyncData(null);
+  }
 }
 
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, Usuario?>(AuthController.new);
+/// Mensaje que se muestra una vez en el inicio de sesión (ej. "Tu cuenta fue
+/// eliminada." o "Cambiaste tu contraseña.").
+class AvisoLogin extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void mostrar(String texto) => state = texto;
+
+  void borrar() => state = null;
+}
+
+final avisoLoginProvider = NotifierProvider<AvisoLogin, String?>(AvisoLogin.new);
+
+final authControllerProvider = AsyncNotifierProvider<AuthController, Usuario?>(AuthController.new);
 
 /// Número del usuario conectado (null si nadie). Cambia solo al entrar con otra
 /// cuenta o cerrar sesión (no al editar el perfil). Los repositorios con datos

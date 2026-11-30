@@ -7,6 +7,7 @@ import '../../../../core/theme/app_espacios.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/domain/usuario.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../../../cuenta/presentation/widgets/seguridad_privacidad.dart';
 import '../../data/mi_negocio_repository.dart';
 import '../../domain/documento_subido.dart';
 import '../../domain/horario.dart';
@@ -149,6 +150,8 @@ class MasTab extends ConsumerWidget {
                   margin: EdgeInsets.only(bottom: AppEspacios.s),
                   child: SelectorTema(),
                 ),
+                const SizedBox(height: AppEspacios.m),
+                const SeguridadPrivacidad(),
                 const SizedBox(height: AppEspacios.m),
                 OutlinedButton.icon(
                   key: const Key('a-vista-cliente'),
