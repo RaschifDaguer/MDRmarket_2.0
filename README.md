@@ -370,7 +370,10 @@ Los cambios de estructura de la base llegan como archivos nuevos en
   & "C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe" --user=root --host=127.0.0.1 --default-character-set=utf8mb4 mdrmarket_new -e "source cambios/2026-11-16_plazos_de_pedidos.sql"
   ```
 
-> El archivo `2026-11-16_plazos_de_pedidos.sql` todavía no está publicado en el repo de la base: pídeselo a Daner o a Raschif.
+> `2026-11-16_plazos_de_pedidos.sql` y `2026-11-30_vencimientos_y_bitacora.sql` llegan con el PR
+> RaschifDaguer/MDRmarket_2.0_docker#1. Mientras no se una, están en la rama `vencimientos-edad-bitacora`
+> de la copia https://github.com/Davocad0/MDRmarket_2.0_docker. En el **servidor** el del 16-nov ya está
+> aplicado: ahí no se vuelve a aplicar.
 
 Usa siempre `-e "source ..."` y no el símbolo `<`: el `<` no funciona en
 PowerShell. Pon siempre `--default-character-set=utf8mb4`, porque sin eso los
@@ -503,7 +506,9 @@ Antes de subir algo, **las dos suites tienen que pasar completas** y
 
 Cada vez que se abre un pull request hacia `servidor-universidad` o `main`, o se hace push a `servidor-universidad`, GitHub Actions corre las pruebas solo (archivo `.github/workflows/pruebas.yml`). Para la API levanta un MySQL temporal, crea la base `mdrmarket_prueba` con el script maestro del repositorio de la base de datos y ejecuta `php artisan test`. Para la app revisa el código con `flutter analyze` y corre `flutter test`; las pruebas `*_en_vivo` se saltan porque necesitan la API encendida. Si cambia la base de datos, hay que publicar el cambio en el repo de la base. Para probar con otra rama de ese repo se define la variable `RAMA_BASE_DE_DATOS` en Settings → Secrets and variables → Actions → Variables.
 
-> ⚠️ Hoy el script maestro del repo de la base no tiene los cambios de la base del 16-nov-2026 en adelante (columnas `pedido.paga_con`, `pedido_item.precio_original`, `pedido_item.alistado`, `repartidor.meta_diaria`, `resena.etiquetas` y el SOAT para motos). Hasta que se publiquen, unas 20 pruebas de la API fallan con una base nueva.
+> ⚠️ La rama `main` del repo de la base todavía no tiene los cambios del 16-nov, 18-nov y 30-nov
+> (vienen en RaschifDaguer/MDRmarket_2.0_docker#1). Hasta unirlos a `main`, o hasta definir
+> `RAMA_BASE_DE_DATOS`, las pruebas de la API en GitHub fallan. Con el script de ese PR pasan todas.
 
 ---
 
