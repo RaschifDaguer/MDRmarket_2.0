@@ -3,3 +3,5 @@
 respaldos/
 *.sql
 *.sql.gz
+# Salida de instalar.sh y actualizar.sh (se crean en el servidor).
+*.log

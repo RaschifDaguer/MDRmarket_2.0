@@ -3,7 +3,7 @@
 #
 #   cd ~/mdrmarket/servidor
 #   docker compose up -d --build        # levantar o actualizar
-#   docker compose --profile temporal up -d tunel   # dirección pública temporal
+#   docker compose --profile temporal up -d tunel-temporal   # dirección pública temporal
 #
 # El servidor es COMPARTIDO con otros grupos: todo lleva el prefijo
 # "mdrmarket", la base no se publica en ningún puerto y la API solo escucha
@@ -73,6 +73,16 @@ services:
       PRIVADO_DISK: local
       # Detrás del túnel de Cloudflare la IP real llega en CF-Connecting-IP.
       IP_CABECERA: CF-Connecting-IP
+      # Correo (recuperar contraseña). Sin datos en .env queda en "log": no se
+      # envía nada, solo se anota. Ver "Correo" en servidor/README.md.
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_SCHEME: ${MAIL_SCHEME:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@mdrmarket.sistemasunifranz.site}
+      MAIL_FROM_NAME: MDR Market
       MULTIMEDIA_MAX_MB: ${MULTIMEDIA_MAX_MB:-90}
       MULTIMEDIA_CUOTA_MB: ${MULTIMEDIA_CUOTA_MB:-300}
       MULTIMEDIA_RESERVA_MB: ${MULTIMEDIA_RESERVA_MB:-3072}
@@ -101,11 +111,31 @@ services:
     mem_limit: 256m
     logging: *registro
 
-  # Dirección pública TEMPORAL (https://algo-al-azar.trycloudflare.com) mientras
-  # no exista la definitiva: cambia cada vez que se reinicia. Ver la dirección
-  # con ./direccion_temporal.sh. Cuando el administrador cree la definitiva:
-  #   docker compose --profile temporal rm -sf tunel
+  # Dirección pública DEFINITIVA (https://mdrmarket.sistemasunifranz.site).
+  # En Cloudflare, el destino del túnel es HTTP → api:8080 (este servicio está
+  # en la misma red que la API). El token lo da quien administra
+  # sistemasunifranz.site y va SOLO en servidor/.env, nunca en git:
+  #   CLOUDFLARE_TUNNEL_TOKEN=...
+  #   COMPOSE_PROFILES=tunel     (así cualquier "docker compose up" lo incluye)
+  # En las PC del equipo (sin esas dos líneas) no arranca. Con restart:
+  # unless-stopped vuelve solo si el servidor se reinicia. El token va como
+  # variable de entorno (no en el comando) para que no se vea en "ps".
   tunel:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: [tunel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on: [api]
+    mem_limit: 128m
+    logging: *registro
+
+  # Dirección pública TEMPORAL (https://algo-al-azar.trycloudflare.com), para
+  # probar sin pedir nada a nadie: cambia cada vez que se reinicia.
+  #   docker compose --profile temporal up -d tunel-temporal
+  #   ./direccion_temporal.sh          (muestra la dirección)
+  tunel-temporal:
     image: cloudflare/cloudflared:2026.10.7
     profiles: [temporal]
     restart: unless-stopped

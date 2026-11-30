@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Solo al probar con "flutter run": deja usar http:// para la API en tu
+         PC (ej. http://10.0.2.2:8001/api). La versión final no lo tiene. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
