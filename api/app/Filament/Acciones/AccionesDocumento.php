@@ -2,13 +2,17 @@
 
 namespace App\Filament\Acciones;
 
+use App\Filament\Estados;
 use App\Models\Documento;
 use App\Support\Revision;
+use App\Support\Vencimiento;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Botones para aprobar o rechazar un documento (carnet, licencia…). El carnet
@@ -34,12 +38,26 @@ class AccionesDocumento
             ->visible(fn (Documento $record) => $record->estado !== 'aprobado')
             ->requiresConfirmation()
             ->modalHeading(fn (Documento $record) => '¿Aprobar '.mb_strtolower($record->nombreSolicitud()).'?')
+            // Licencias y permisos: el admin lee la fecha real de la foto y la escribe.
+            ->schema(fn (?Documento $record) => $record?->tipo?->pide_vencimiento ? [
+                DatePicker::make('vence_en')
+                    ->label('Vence el')
+                    ->helperText('Lee la fecha de vencimiento en la foto del documento.')
+                    ->native(false)
+                    ->displayFormat('d/m/Y')
+                    ->default(fn () => Vencimiento::fecha($record)?->toDateString())
+                    ->minDate(fn () => now(Estados::ZONA)->addDay()->startOfDay())
+                    ->validationMessages(['after_or_equal' => 'La fecha tiene que ser posterior a hoy.'])
+                    ->required(),
+            ] : [])
             ->modalSubmitActionLabel('Sí, aprobar')
-            ->action(function (Documento $record) {
+            ->action(function (Documento $record, array $data) {
                 $documentos = $record->documentosDeLaSolicitud();
-                foreach ($documentos as $documento) {
-                    Revision::aprobarDocumento($documento, auth()->user());
-                }
+                DB::transaction(function () use ($documentos, $data) {
+                    foreach ($documentos as $documento) {
+                        Revision::aprobarDocumento($documento, auth()->user(), $data['vence_en'] ?? null);
+                    }
+                });
                 Notification::make()->title('Aprobado: '.Documento::nombreDe($documentos))->success()->send();
             });
     }
@@ -78,10 +96,12 @@ class AccionesDocumento
                 [$rechazados, $aprobados] = $record->documentosDeLaSolicitud()
                     ->partition(fn (Documento $d) => $lados === null || in_array($d->lado(), $lados, true));
 
-                foreach ($aprobados as $documento) {
-                    Revision::aprobarDocumento($documento, auth()->user());
-                }
-                Revision::rechazarDocumentos($rechazados, auth()->user(), $data['motivo']);
+                DB::transaction(function () use ($aprobados, $rechazados, $data) {
+                    foreach ($aprobados as $documento) {
+                        Revision::aprobarDocumento($documento, auth()->user());
+                    }
+                    Revision::rechazarDocumentos($rechazados, auth()->user(), $data['motivo']);
+                });
                 Notification::make()->title('Rechazado: '.Documento::nombreDe($rechazados))->warning()->send();
             });
     }

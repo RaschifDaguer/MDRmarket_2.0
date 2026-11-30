@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Repartidores\Schemas;
 
+use App\Filament\Edad;
 use App\Filament\Estados;
+use App\Filament\Historial;
 use App\Models\Documento;
 use App\Models\Repartidor;
 use Filament\Infolists\Components\ImageEntry;
@@ -59,6 +61,7 @@ class RepartidorInfolist
                                 ->formatStateUsing(fn (Repartidor $record) => trim(
                                     $record->usuario->ci_numero.' '.$record->usuario->ci_complemento.' '.$record->usuario->ci_expedido))
                                 ->placeholder('—'),
+                            ...Edad::campos(fn (Repartidor $record) => $record->usuario),
                             TextEntry::make('created_at')
                                 ->label('Registrado')
                                 ->dateTime('d/m/Y H:i')
@@ -95,6 +98,7 @@ class RepartidorInfolist
                                 ->placeholder('Archivo PDF (clic para abrir)'),
                         ]),
                 ]),
+            Historial::seccion('repartidor'),
         ]);
     }
 }

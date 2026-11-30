@@ -49,6 +49,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Aprobaciones'),
                 NavigationGroup::make('Operación'),
                 NavigationGroup::make('Configuración')->collapsed(),
+                NavigationGroup::make('Seguridad')->collapsed(),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
