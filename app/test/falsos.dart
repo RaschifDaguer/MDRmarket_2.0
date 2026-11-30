@@ -916,6 +916,9 @@ List overridesFalsos({
   MapasFalso? mapas,
   Future<void> Function(LecturaGps)? abrirAjustesGps,
   Future<Coordenada?> Function()? leerGpsUnaVez,
+
+  /// Otra sesión (ej. sin nadie conectado o que se pueda cerrar) en vez de [SesionFalsa].
+  AuthController Function()? sesion,
 }) => [
   repartidorRepositoryProvider.overrideWithValue(repartidor ?? RepartidorFalso()),
   // Ruta por las calles y dirección de un punto, sin internet.
@@ -934,7 +937,7 @@ List overridesFalsos({
   leerGpsUnaVezProvider.overrideWithValue(leerGpsUnaVez ?? () async => fuenteGps == null ? gps.punto : null),
   // Sin clave de Google Maps (como en las pruebas); se puede pasar un mapa falso.
   mapaSeguimientoProvider.overrideWithValue(mapa),
-  authControllerProvider.overrideWith(() => SesionFalsa(usuario)),
+  authControllerProvider.overrideWith(sesion ?? () => SesionFalsa(usuario)),
   catalogoRepositoryProvider.overrideWithValue(catalogo ?? CatalogoFalso()),
   pedidosRepositoryProvider.overrideWithValue(pedidos ?? PedidosFalso()),
   miNegocioRepositoryProvider.overrideWithValue(miNegocio ?? MiNegocioFalso()),
@@ -988,20 +991,26 @@ Ruta rutaEnL(List<Coordenada> puntos) {
   for (var t = 0; t < puntos.length - 1; t++) {
     final a = puntos[t], b = puntos[t + 1];
     final codo = Coordenada(a.latitud, b.longitud);
-    pasos.add(PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t),
+    );
     linea.add(codo);
-    pasos.add(PasoRuta(
-      instruccion: 'Gira a la derecha hacia Av. Busch',
-      tipo: 'turn',
-      modificador: 'right',
-      calle: 'Av. Busch',
-      punto: codo,
-      indice: linea.length - 1,
-      tramo: t,
-    ));
+    pasos.add(
+      PasoRuta(
+        instruccion: 'Gira a la derecha hacia Av. Busch',
+        tipo: 'turn',
+        modificador: 'right',
+        calle: 'Av. Busch',
+        punto: codo,
+        indice: linea.length - 1,
+        tramo: t,
+      ),
+    );
     linea.add(b);
     fines.add(linea.length - 1);
-    pasos.add(PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t),
+    );
   }
   final recta = Ruta.recta(linea);
   return Ruta(

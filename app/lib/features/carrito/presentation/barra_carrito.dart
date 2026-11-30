@@ -14,6 +14,17 @@ class BarraCarrito extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final carrito = ref.watch(carritoProvider);
+    // Aviso de que se actualizó el carrito guardado: se muestra una sola vez.
+    final aviso = ref.watch(avisoCarritoProvider);
+    if (aviso != null) {
+      final mensajero = ScaffoldMessenger.maybeOf(context);
+      final avisos = ref.read(avisoCarritoProvider.notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (ref.read(avisoCarritoProvider) != aviso) return;
+        mensajero?.showSnackBar(SnackBar(content: Text(aviso), behavior: SnackBarBehavior.floating));
+        avisos.limpiar();
+      });
+    }
     if (carrito == null || carrito.vacio) return const SizedBox.shrink();
     final c = Theme.of(context).colorScheme;
 
@@ -42,7 +53,10 @@ class BarraCarrito extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Ver carrito', style: TextStyle(color: c.onPrimary, fontWeight: FontWeight.w700)),
+                        Text(
+                          'Ver carrito',
+                          style: TextStyle(color: c.onPrimary, fontWeight: FontWeight.w700),
+                        ),
                         Text(
                           carrito.negocio.nombre,
                           maxLines: 1,
@@ -53,7 +67,10 @@ class BarraCarrito extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: AppEspacios.s),
-                  Text(Formato.bs(carrito.subtotal), style: TextStyle(color: c.onPrimary, fontWeight: FontWeight.w700)),
+                  Text(
+                    Formato.bs(carrito.subtotal),
+                    style: TextStyle(color: c.onPrimary, fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
             ),

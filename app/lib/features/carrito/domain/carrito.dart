@@ -14,6 +14,17 @@ class ItemCarrito {
 
   ItemCarrito copyWith({int? cantidad, String? notas}) =>
       ItemCarrito(producto: producto, cantidad: cantidad ?? this.cantidad, notas: notas ?? this.notas);
+
+  /// Lo mismo, pero con el producto actualizado desde el catálogo.
+  ItemCarrito conProducto(Producto nuevo) => ItemCarrito(producto: nuevo, cantidad: cantidad, notas: notas);
+
+  factory ItemCarrito.fromJson(Map<String, dynamic> json) => ItemCarrito(
+    producto: Producto.fromJson(json['producto'] as Map<String, dynamic>),
+    cantidad: json['cantidad'] as int,
+    notas: json['notas'] as String?,
+  );
+
+  Map<String, dynamic> toJson() => {'producto': producto.toJson(), 'cantidad': cantidad, 'notas': notas};
 }
 
 /// Carrito: productos de UN negocio (cada pedido va a un solo negocio).
@@ -29,6 +40,16 @@ class Carrito {
   bool get soloMayores => items.any((i) => i.producto.soloMayores);
   double get subtotal => items.fold(0, (total, i) => total + i.subtotal);
   bool get vacio => items.isEmpty;
+
+  factory Carrito.fromJson(Map<String, dynamic> json) => Carrito(
+    negocio: NegocioResumen.fromJson(json['negocio'] as Map<String, dynamic>),
+    items: [for (final i in json['items'] as List) ItemCarrito.fromJson(i as Map<String, dynamic>)],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'negocio': negocio.toJson(),
+    'items': [for (final i in items) i.toJson()],
+  };
 
   int cantidadDe(int productoId) =>
       items.where((i) => i.producto.id == productoId).fold(0, (total, i) => total + i.cantidad);
