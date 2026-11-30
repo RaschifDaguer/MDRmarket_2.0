@@ -37,7 +37,7 @@ Esta guía es para alguien que recién empieza: síguela en orden.
 - **Política de privacidad** en `/privacidad` (y `GET /api/privacidad` para la app).
 
 **Servidor**
-- La dirección `https://mdrmarket.sistemasunifranz.site` tiene su túnel dentro del `docker-compose.yml` (servicio `tunel-definitivo`), así vuelve solo si el servidor se reinicia.
+- La dirección `https://mdrmarket.sistemasunifranz.site` tiene su túnel dentro del `docker-compose.yml` (servicio `tunel`, activo solo donde `.env` tiene `COMPOSE_PROFILES=tunel`), así vuelve solo si el servidor se reinicia.
 - La app de Android ya no permite conexiones sin cifrar (`http://`) en la versión final; solo al probar con `flutter run`.
 - **Pruebas automáticas en GitHub** en cada Pull Request (ver [7. Correr las pruebas](#7-correr-las-pruebas)).
 
