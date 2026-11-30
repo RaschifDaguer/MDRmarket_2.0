@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/storage/preferencias.dart';
+import '../../carrito/data/carrito_guardado.dart';
 import '../data/auth_repository.dart';
 import '../domain/usuario.dart';
 
@@ -36,17 +38,22 @@ class AuthController extends AsyncNotifier<Usuario?> {
   void actualizarUsuario(Usuario usuario) => state = AsyncData(usuario);
 
   Future<void> logout() async {
+    final id = state.value?.id;
     await _repo.logout();
     state = const AsyncData(null);
+    // Teléfono compartido: el carrito guardado de esta persona no se queda.
+    if (id != null) await CarritoGuardado(ref.read(preferenciasProvider)).borrar(id);
   }
 
   /// La cuenta ya no existe (o todas las sesiones se cerraron en el servidor):
   /// borra el token y la sesión SOLO en el teléfono, sin llamar a `/auth/logout`.
-  /// [aviso] se muestra en la pantalla de inicio de sesión.
+  /// También borra su carrito guardado. [aviso] se muestra en el inicio de sesión.
   Future<void> cerrarSesionLocal({String? aviso}) async {
+    final id = state.value?.id;
     await _repo.cerrarSesionLocal();
     if (aviso != null) ref.read(avisoLoginProvider.notifier).mostrar(aviso);
     state = const AsyncData(null);
+    if (id != null) await CarritoGuardado(ref.read(preferenciasProvider)).borrar(id);
   }
 }
 

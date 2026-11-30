@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mdrmarket/app.dart';
 import 'package:mdrmarket/core/network/api_exception.dart';
 import 'package:mdrmarket/core/router/app_router.dart';
+import 'package:mdrmarket/core/storage/preferencias.dart';
 import 'package:mdrmarket/core/storage/token_storage.dart';
 import 'package:mdrmarket/features/auth/domain/usuario.dart';
 import 'package:mdrmarket/features/auth/presentation/auth_controller.dart';
+import 'package:mdrmarket/features/carrito/data/carrito_guardado.dart';
 import 'package:mdrmarket/features/comerciante/presentation/pestanas/mas_tab.dart';
 import 'package:mdrmarket/features/cuenta/data/cuenta_repository.dart';
 import 'package:mdrmarket/features/cuenta/presentation/cuenta_view.dart';
@@ -136,9 +138,10 @@ class _CuentaFalsa extends CuentaRepository {
 void main() {
   late _CuentaFalsa cuenta;
   late _TokenEnMemoria token;
+  late PreferenciasEnMemoria preferencias;
 
   List overrides(Usuario? usuario) => [
-    ...overridesFalsos(usuario: cliente, sesion: () => _Sesion(usuario)),
+    ...overridesFalsos(usuario: cliente, sesion: () => _Sesion(usuario), preferencias: preferencias),
     tokenStorageProvider.overrideWithValue(token),
     cuentaRepositoryProvider.overrideWithValue(cuenta),
     privacidadProvider.overrideWith((ref) async => privacidadDePrueba),
@@ -147,6 +150,7 @@ void main() {
   setUp(() {
     cuenta = _CuentaFalsa();
     token = _TokenEnMemoria('token-vivo');
+    preferencias = PreferenciasEnMemoria();
   });
 
   Future<void> esperar(WidgetTester tester) async {
@@ -340,6 +344,18 @@ void main() {
       expect(find.text('Iniciar sesión'), findsOneWidget);
       expect(find.text('Tu cuenta fue eliminada.'), findsOneWidget);
       expect(find.byKey(const Key('eliminar-boton')), findsNothing);
+    });
+
+    testWidgets('al eliminarla también se borra el carrito guardado en el teléfono', (tester) async {
+      preferencias.datos[CarritoGuardado.clave(cliente.id)] = '{"guardado":"2026-11-30T10:00:00.000","carrito":{}}';
+      await abrirEliminar(tester);
+      await tester.enterText(find.byKey(const Key('eliminar-password')), 'Actual123');
+      await tocar(tester, find.byKey(const Key('eliminar-casilla')));
+      await tocar(tester, find.byKey(const Key('eliminar-boton')));
+      await tocar(tester, find.byKey(const Key('eliminar-confirmar')));
+
+      expect(cuenta.eliminada, isTrue);
+      expect(preferencias.datos.containsKey(CarritoGuardado.clave(cliente.id)), isFalse);
     });
 
     testWidgets('con pedidos en curso muestra el motivo y la sesión sigue', (tester) async {
