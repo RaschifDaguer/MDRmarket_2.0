@@ -54,11 +54,13 @@ jobs:
           sed 's/mdrmarket_new/mdrmarket_prueba/g' base_de_datos/mdrmarketnewdatabase.sql \
             | mysql -h 127.0.0.1 -P 3306 -uroot -proot --default-character-set=utf8mb4
 
+      # Sin imagick, igual que la imagen del servidor (api/Dockerfile): con
+      # imagick el QR de la verificación en dos pasos sale en PNG y no en SVG.
       - name: Preparar PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, intl, zip, gd, bcmath, mbstring, fileinfo, sodium
+          extensions: pdo_mysql, intl, zip, gd, bcmath, mbstring, fileinfo, sodium, :imagick
           coverage: none
 
       - name: Buscar la caché de Composer
