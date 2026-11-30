@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../archivos/archivo_elegido.dart';
 import '../theme/app_espacios.dart';
 import '../theme/app_movimiento.dart';
 import 'imagen_red.dart';
 
+/// Cómo se elige la foto (galería o cámara). Es un provider para cambiarlo en las pruebas.
+final elegirArchivoProvider = Provider<Future<ArchivoElegido?> Function({bool camara, bool frontal})>(
+  (ref) =>
+      ({bool camara = false, bool frontal = false}) => elegirFoto(camara: camara, frontal: frontal),
+);
+
 /// Recuadro para elegir una foto. Vacío muestra un ícono y [texto]; con foto
 /// muestra la vista previa y un botón para cambiarla. [error] se ve en rojo debajo.
 /// Con [selfie] abre la cámara delantera en vez de la galería (así la foto de
 /// la cara se toma en el momento y no se elige una guardada).
-class SelectorFoto extends StatelessWidget {
+class SelectorFoto extends ConsumerWidget {
   const SelectorFoto({
     super.key,
     required this.valor,
@@ -33,13 +40,13 @@ class SelectorFoto extends StatelessWidget {
   final double alto;
   final bool selfie;
 
-  Future<void> _elegir() async {
-    final foto = await elegirFoto(camara: selfie, frontal: selfie);
+  Future<void> _elegir(WidgetRef ref) async {
+    final foto = await ref.read(elegirArchivoProvider)(camara: selfie, frontal: selfie);
     if (foto != null) alElegir(foto);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = Theme.of(context).colorScheme;
     final textos = Theme.of(context).textTheme;
     final colorBorde = error != null ? c.error : c.outlineVariant;
@@ -55,7 +62,7 @@ class SelectorFoto extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadios.campo),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: _elegir,
+              onTap: () => _elegir(ref),
               child: AnimatedContainer(
                 duration: AppMovimiento.activo(context) ? AppMovimiento.normal : Duration.zero,
                 height: alto,
@@ -75,9 +82,11 @@ class SelectorFoto extends StatelessWidget {
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: AppEspacios.s),
-                            child: Text(selfie ? 'Toca para tomarte la foto' : 'Toca para elegir una foto',
-                                textAlign: TextAlign.center,
-                                style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                            child: Text(
+                              selfie ? 'Toca para tomarte la foto' : 'Toca para elegir una foto',
+                              textAlign: TextAlign.center,
+                              style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant),
+                            ),
                           ),
                         ],
                       )

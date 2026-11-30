@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/archivos/archivo_elegido.dart';
+import '../../../core/formato/formato.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/domain/usuario.dart';
@@ -28,18 +29,24 @@ class PerfilRepository {
   });
 
   /// Sube la foto de un documento (ej. tipo 'ci_anverso'). Queda "en revisión".
-  Future<void> subirDocumento(String tipo, ArchivoElegido archivo, {int? negocioId, int? vehiculoId}) =>
-      _llamar(() async {
-        await _dio.post(
-          '/documentos',
-          data: FormData.fromMap({
-            'tipo': tipo,
-            'archivo': MultipartFile.fromBytes(archivo.bytes, filename: archivo.nombre),
-            'negocio_id': ?negocioId,
-            'vehiculo_id': ?vehiculoId,
-          }),
-        );
-      });
+  Future<void> subirDocumento(
+    String tipo,
+    ArchivoElegido archivo, {
+    int? negocioId,
+    int? vehiculoId,
+    DateTime? venceEn,
+  }) => _llamar(() async {
+    await _dio.post(
+      '/documentos',
+      data: FormData.fromMap({
+        'tipo': tipo,
+        'archivo': MultipartFile.fromBytes(archivo.bytes, filename: archivo.nombre),
+        'negocio_id': ?negocioId,
+        'vehiculo_id': ?vehiculoId,
+        'vence_en': ?(venceEn == null ? null : Formato.fechaApi(venceEn)),
+      }),
+    );
+  });
 
   /// Los documentos que subió y cómo va su revisión.
   Future<List<DocumentoSubido>> documentos() => _llamar(() async {

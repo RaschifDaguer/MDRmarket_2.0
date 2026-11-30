@@ -68,6 +68,7 @@ class _Fila extends ConsumerWidget {
 
   IconData get _icono => switch (aviso.tipo) {
     final t when t.startsWith('pedido_en_camino') => Icons.delivery_dining_outlined,
+    'documento_por_vencer' || 'documento_vencido' => Icons.event_busy_outlined,
     final t when t.contains('entregado') => Icons.check_circle_outline,
     final t when t.contains('cancelado') || t.contains('rechazado') => Icons.cancel_outlined,
     final t when t.startsWith('pago') => Icons.qr_code_2,

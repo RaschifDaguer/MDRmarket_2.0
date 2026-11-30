@@ -39,7 +39,7 @@ void main() {
 
   group('Quiero ser repartidor (en pasos)', () {
     testWidgets('paso 1 de 3: tus datos y qué fotos se van a pedir', (tester) async {
-      await abrirConFalsos(tester, const RegistrarRepartidorScreen(), overrides: overridesFalsos(usuario: cliente));
+      await abrirConFalsos(tester, RegistrarRepartidorScreen(), overrides: overridesFalsos(usuario: cliente));
       expect(find.text('Paso 1 de 3'), findsOneWidget);
       expect(find.text('Tus datos'), findsOneWidget);
       expect(find.textContaining('Después te pediremos fotos'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
     testWidgets('invita a repartir si no es repartidor', (tester) async {
       await abrirConFalsos(
         tester,
-        const CuentaView(usuario: cliente),
+        CuentaView(usuario: cliente),
         overrides: overridesFalsos(usuario: cliente),
       );
       expect(find.text('Quiero repartir'), findsOneWidget);
@@ -184,7 +184,7 @@ void main() {
     testWidgets('no la muestra si ya es repartidor', (tester) async {
       await abrirConFalsos(
         tester,
-        const CuentaView(usuario: repartidorEnRevision),
+        CuentaView(usuario: repartidorEnRevision),
         overrides: overridesFalsos(usuario: repartidorEnRevision),
       );
       expect(find.text('Quiero repartir'), findsNothing);
@@ -271,7 +271,7 @@ void main() {
       testWidgets('en revisión: cada documento con su estado y "Subir" o "Volver a subir"', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioRepartidor(usuario: repartidorEnRevision),
+          InicioRepartidor(usuario: repartidorEnRevision),
           overrides: overridesFalsos(usuario: repartidorEnRevision, faltantes: faltan, documentos: subidos),
           tema: tema,
         );
@@ -291,7 +291,7 @@ void main() {
       testWidgets('en revisión, con todo subido', (tester) async {
         await abrirConFalsos(
           tester,
-          const InicioRepartidor(usuario: repartidorEnRevision),
+          InicioRepartidor(usuario: repartidorEnRevision),
           overrides: overridesFalsos(usuario: repartidorEnRevision, documentos: subidos.sublist(1)),
           tema: tema,
         );

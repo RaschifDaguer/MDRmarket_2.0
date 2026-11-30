@@ -1,3 +1,5 @@
+import '../../../core/formato/formato.dart';
+
 /// Vistas de la app. Un usuario siempre tiene `cliente`; las otras dependen
 /// de si se registró como repartidor o tiene un negocio.
 enum Vista {
@@ -27,6 +29,7 @@ class Usuario {
     this.apellido,
     this.telefono,
     this.ciNumero,
+    this.fechaNacimiento,
     this.esAdmin = false,
     this.estadoRepartidor,
     this.terminosPendientes = false,
@@ -38,6 +41,9 @@ class Usuario {
   final String email;
   final String? telefono;
   final String? ciNumero;
+
+  /// Solo día, mes y año. Se registra una sola vez (null = todavía no la dio).
+  final DateTime? fechaNacimiento;
   final bool esAdmin;
 
   /// Vistas que puede abrir (siempre incluye cliente).
@@ -75,6 +81,7 @@ class Usuario {
       email: json['email'] as String,
       telefono: json['telefono'] as String?,
       ciNumero: json['ci_numero'] as String?,
+      fechaNacimiento: Formato.soloFecha(json['fecha_nacimiento']),
       esAdmin: json['es_admin'] == true,
       vistaGuardada: (json['rol_activo'] as String?) ?? 'cliente',
       vistas: ((json['vistas'] as List?) ?? const ['cliente'])

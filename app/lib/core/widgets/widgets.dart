@@ -6,6 +6,7 @@ export 'actualizacion_automatica.dart';
 export 'aparecer.dart';
 export 'aviso_error.dart';
 export 'boton_principal.dart';
+export 'campo_fecha.dart';
 export 'cabecera_flotante.dart';
 export 'confirmacion_doble.dart';
 export 'estado_vacio.dart';

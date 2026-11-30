@@ -1,3 +1,5 @@
+import '../../../core/formato/formato.dart';
+
 /// Un documento que subió el usuario (NIT, licencia, carnet…) y cómo va su revisión.
 class DocumentoSubido {
   const DocumentoSubido({
@@ -8,6 +10,9 @@ class DocumentoSubido {
     this.observacion,
     this.negocioId,
     this.vehiculoId,
+    this.venceEn,
+    this.vencido = false,
+    this.vencePronto = false,
   });
 
   /// Si es un documento del vehículo (RUAT, SOAT, foto de la placa…).
@@ -28,6 +33,15 @@ class DocumentoSubido {
   /// Si es un documento del negocio (no de la persona).
   final int? negocioId;
 
+  /// Hasta cuándo vale (solo los que vencen: licencia, SOAT, licencia de funcionamiento…).
+  final DateTime? venceEn;
+
+  /// Ya venció: hay que subir uno vigente.
+  final bool vencido;
+
+  /// Vence en pocos días.
+  final bool vencePronto;
+
   bool get aprobado => estado == 'aprobado';
   bool get rechazado => estado == 'rechazado';
 
@@ -45,5 +59,8 @@ class DocumentoSubido {
     observacion: json['observacion'] as String?,
     negocioId: (json['negocio_id'] as num?)?.toInt(),
     vehiculoId: (json['vehiculo_id'] as num?)?.toInt(),
+    venceEn: Formato.soloFecha(json['vence_en']),
+    vencido: json['vencido'] == true,
+    vencePronto: json['vence_pronto'] == true,
   );
 }

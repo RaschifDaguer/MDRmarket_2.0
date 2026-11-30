@@ -394,7 +394,7 @@ void main() {
     testWidgets('cliente', (tester) async {
       await abrirConFalsos(
         tester,
-        const CuentaView(usuario: cliente),
+        CuentaView(usuario: cliente),
         overrides: overridesFalsos(usuario: cliente),
         tamano: const Size(390, 2000),
       );
