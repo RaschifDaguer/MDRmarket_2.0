@@ -428,6 +428,24 @@ void main() {
       await cerrar(tester);
     });
 
+    testWidgets('repartidor aprobado: "Mis documentos" muestra sus documentos y el vencido', (tester) async {
+      await abrirConFalsos(
+        tester,
+        const DocumentosRepartidorScreen(),
+        overrides: overridesFalsos(
+          usuario: repartidorAprobado,
+          documentos: [vencido, pronto],
+          faltantes: const [faltaVencida],
+        ),
+        tamano: const Size(900, 1200),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Mis documentos'), findsOneWidget);
+      expect(find.textContaining('Vencido'), findsOneWidget);
+      expect(find.text('Subir de nuevo'), findsOneWidget);
+      await cerrar(tester);
+    });
+
     test('repartidor: un vencido que la API no lista igual se puede subir de nuevo', () {
       final filas = FilaDocumento.armar([vencido], const []);
       expect(filas.single.estado, EstadoDocumento.vencido);
