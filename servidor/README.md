@@ -24,8 +24,8 @@ ahí desde `remoto` el 12-nov-2026.
 | `mdrmarket-db-1` | MySQL 8.4.13 con la base `mdrmarket_new` | ninguno (solo por dentro) |
 | `mdrmarket-api-1` | API, panel, app web y documentación (imagen de `api/Dockerfile`) | `127.0.0.1:8090` |
 | `mdrmarket-respaldo-1` | Respaldo diario de la base a las 04:00 de Bolivia; guarda 14 días en `servidor/respaldos/` | — |
-| `mdrmarket-tunel-definitivo-1` | Dirección pública `https://mdrmarket.sistemasunifranz.site` (perfil `definitivo`) | — |
-| `mdrmarket-tunel-1` | **Temporal:** dirección pública `*.trycloudflare.com` (perfil `temporal`, solo para pruebas) | — |
+| `mdrmarket-tunel-1` | Dirección pública `https://mdrmarket.sistemasunifranz.site` (perfil `tunel`) | — |
+| `mdrmarket-tunel-temporal-1` | **Temporal:** dirección pública `*.trycloudflare.com` (perfil `temporal`, solo para pruebas) | — |
 
 - **Lo permanente** queda en dos volúmenes de Docker y sobrevive a cada
   actualización:
@@ -67,24 +67,41 @@ cd /home/remoto1/mdrmarket/servidor
 
 - **Definitiva: `https://mdrmarket.sistemasunifranz.site`.** Tiene su propio
   túnel de Cloudflare, creado por quien administra `sistemasunifranz.site`, con
-  el destino `HTTP` → `api:8080`. Corre como el servicio `tunel-definitivo` del
-  `docker-compose.yml`, así vuelve solo si el servidor se reinicia.
-  1. En `servidor/.env` agregar (el token lo da el administrador, **nunca** va a
+  el destino `HTTP` → `api:8080`. Corre como el servicio `tunel` del
+  `docker-compose.yml`, así vuelve solo si el servidor se reinicia. Solo
+  arranca donde `.env` tenga `COMPOSE_PROFILES=tunel`: en las PC del equipo,
+  que usan este mismo archivo, no arranca.
+  1. `servidor/.env` debe tener (el token lo da el administrador, **nunca** va a
      git ni a grupos de chat):
 
      ```
-     CF_TUNNEL_TOKEN=el-token-del-tunel
-     COMPOSE_PROFILES=definitivo
+     CLOUDFLARE_TUNNEL_TOKEN=el-token-del-tunel
+     COMPOSE_PROFILES=tunel
      APP_URL=https://mdrmarket.sistemasunifranz.site
      ```
 
   2. `sudo docker compose up -d` y revisar con `sudo docker compose ps` que
-     `tunel-definitivo` diga *running*.
+     `tunel` diga *running*.
   3. Si antes se levantó el túnel a mano con `docker run cloudflare/cloudflared …`,
      apagar ese contenedor (`sudo docker ps` para verlo y `sudo docker rm -f NOMBRE`):
      dos conectores con el mismo token se reparten las visitas.
   4. El APK se arma con `--dart-define=API_URL=https://mdrmarket.sistemasunifranz.site/api`.
      La app web no hace falta rearmarla: usa la API del mismo sitio desde donde se abre.
+
+  **Si el servidor tiene `docker-compose.yml` cambiado a mano** (así estaba el
+  30-nov-2026: `git status` lo muestra como ` M servidor/docker-compose.yml`),
+  `actualizar.sh` no puede traer los cambios. Ese cambio ya está en el
+  repositorio, así que se descarta y se actualiza:
+
+  ```bash
+  sudo -u remoto1 git -C /home/remoto1/mdrmarket checkout -- servidor/docker-compose.yml
+  grep -q '^COMPOSE_PROFILES=' .env || printf '\nCOMPOSE_PROFILES=tunel\n' | sudo tee -a .env
+  sudo ./actualizar.sh
+  ```
+
+  El túnel se reinicia unos segundos. Sin la línea `COMPOSE_PROFILES`, el
+  contenedor viejo sigue corriendo como estaba (la página no se cae), pero las
+  actualizaciones ya no lo tocan.
 
   Si el token se compartió por chat, conviene pedir al administrador que lo
   regenere en Cloudflare y cambiarlo en `.env`.
@@ -93,7 +110,8 @@ cd /home/remoto1/mdrmarket/servidor
   `sudo docker compose ps` (túnel de la app) y `sudo systemctl status cloudflared`
   (túnel de SSH, lo maneja el administrador).
 - **Temporal** (para probar o mostrar, sin pedir nada a nadie):
-  - Encender: `sudo docker compose --profile temporal up -d tunel`.
+  - Encender: `sudo docker compose --profile temporal up -d tunel-temporal`.
+  - Apagar: `sudo docker compose --profile temporal rm -sf tunel-temporal`.
   - Ver la dirección: `sudo ./direccion_temporal.sh`.
   - Cambia cada vez que el servidor se reinicia, así que no sirve para el APK.
 
