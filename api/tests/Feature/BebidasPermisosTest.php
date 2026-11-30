@@ -185,7 +185,7 @@ class BebidasPermisosTest extends TestCase
         // Subidos (aunque estén en revisión) ya no figuran como faltantes.
         Storage::fake('local');
         foreach (['autorizacion_alcohol', 'licencia_funcionamiento'] as $tipo) {
-            $this->post('/api/documentos', ['tipo' => $tipo, 'negocio_id' => $id, 'archivo' => UploadedFile::fake()->image("$tipo.jpg")],
+            $this->post('/api/documentos', ['tipo' => $tipo, 'negocio_id' => $id, 'vence_en' => now()->addYear()->toDateString(), 'archivo' => UploadedFile::fake()->image("$tipo.jpg")],
                 ['Accept' => 'application/json'])->assertCreated();
         }
         $this->assertEmpty(array_filter(

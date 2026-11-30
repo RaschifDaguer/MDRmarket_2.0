@@ -116,6 +116,7 @@ saber si hay sesión.
 | `rol_activo` | Última vista elegida → en cuál abrir la app |
 | `roles.repartidor.estado` | `pendiente`, `aprobado`, `rechazado`, `suspendido` → mostrar "Solicitud en revisión" si no está aprobado |
 | `roles.*.sancionado` | Mostrar aviso si tiene una sanción vigente |
+| `fecha_nacimiento` | `"aaaa-mm-dd"` o `null`. Hace falta (mayor de 18) para ser repartidor o registrar un negocio |
 
 ### `PUT /me/vista` 🔒
 ```json
@@ -126,11 +127,16 @@ Respuesta **200** con el `usuario` actualizado. Si no tiene esa vista → **422*
 
 ### `PUT /me` 🔒
 Completa datos personales; solo se mandan los campos que cambian
-(`nombre`, `apellido`, `telefono`, `ci_numero`, `ci_complemento`, `ci_expedido`).
+(`nombre`, `apellido`, `telefono`, `ci_numero`, `ci_complemento`, `ci_expedido`, `fecha_nacimiento`).
 ```json
 { "apellido": "Suárez", "ci_numero": "7654321" }
 ```
 Respuesta **200** con el `usuario` actualizado. CI repetido → **422** en `ci_numero`.
+
+**`fecha_nacimiento`** (`"aaaa-mm-dd"`, después de 1900 y antes de hoy) se escribe **una sola vez**:
+si ya tiene una y manda otra distinta → **422** en `fecha_nacimiento`
+*"Tu fecha de nacimiento ya está registrada. Para corregirla, escríbenos."*
+(mandar la misma no da error). Fecha inválida → **422** *"Esa fecha de nacimiento no es válida."*.
 
 ### Cuenta: contraseña y eliminar 🔒
 
@@ -192,7 +198,15 @@ de una cuenta anónima. Hay una página web con lo mismo en `/eliminar-cuenta`
 }
 ```
 - `tipo: "documento"` → mostrar botón **Subir** (`POST /documentos` con `tipo` = `documento`).
+  Cada documento trae `pide_vencimiento` (bool): si es `true`, la pantalla de subida pide
+  **"Vence el"** y manda `vence_en` (ver `POST /documentos`).
+- **Documento vencido:** un documento aprobado cuya fecha ya pasó vuelve a aparecer aquí,
+  con `"vencido": true` y el texto `"Foto: Licencia de conducir (venció el 12/11/2026)"`
+  (con el mismo `vehiculo_id` / `negocio_id` de siempre). Se sube uno nuevo con `POST /documentos`.
+  Si ya subió el nuevo y está en revisión, deja de aparecer. Los demás documentos traen `"vencido": false`.
 - `codigo: "apellido"` o `"ci_numero"` → pedir el dato y guardarlo con `PUT /me`.
+- `codigo: "fecha_nacimiento"` (`tipo: "dato"`, texto *"Tu fecha de nacimiento"*): solo para
+  `repartidor` y `comerciante`, mientras no la tengan → pedir la fecha y guardarla con `PUT /me`.
 
 ### `GET /categorias`
 Rubros principales con sus subcategorías (no pide sesión):
@@ -242,6 +256,9 @@ Respuesta **201** (el mismo formato que `GET /negocios`):
 }
 ```
 - Fuera de cobertura → **422** en `latitud`: *"La ubicación está fuera de la zona de cobertura (del centro al 10mo anillo)."*
+- Edad: hay que tener **18 años o más**. Sin fecha de nacimiento → **422** en `fecha_nacimiento`
+  *"Escribe tu fecha de nacimiento."* (guardarla antes con `PUT /me`); menor de 18 →
+  *"Para registrar un negocio tienes que tener 18 años o más."*
 - Al crearlo, el usuario ya tiene la vista `comerciante` (`GET /me`).
 - `estado_verificacion`: `pendiente` (En revisión), `aprobado` (Activo), `rechazado`, `suspendido`. Lo cambia un administrador.
 
@@ -255,9 +272,24 @@ Si ya había uno **pendiente** del mismo tipo, lo reemplaza. Respuesta **201**:
 ```json
 { "id": 1, "tipo": "ci_anverso", "nombre": "Carnet de identidad (anverso)",
   "estado": "pendiente", "observacion": null, "negocio_id": null, "vehiculo_id": null,
+  "vence_en": null, "vencido": false, "vence_pronto": false,
   "created_at": "2026-10-09T15:36:01.000000Z" }
 ```
 Los documentos son **privados**: no tienen URL pública.
+
+**`vence_en`** (`aaaa-mm-dd`): hasta cuándo vale el documento. Es **obligatorio** en los tipos
+con `pide_vencimiento: true` (licencia de conducir, SOAT, autorización de alcohol,
+licencia de funcionamiento, resolución del SEDES) y se ignora en los demás.
+Tiene que ser **después de hoy** y de máximo **15 años** adelante. Errores **422** en `vence_en`:
+
+| Caso | Mensaje |
+|---|---|
+| No lo mandó | *Escribe hasta cuándo vale el documento.* |
+| Fecha de hoy o pasada | *Ese documento ya venció: sube uno vigente.* |
+| Más de 15 años | *Revisa la fecha de vencimiento: no puede ser dentro de más de 15 años.* |
+| Formato distinto | *Escribe la fecha de vencimiento así: aaaa-mm-dd.* |
+
+Al subir de nuevo un documento, la fecha y los avisos de vencimiento empiezan de cero.
 
 `foto_rostro` es una **selfie** que se pide a repartidores y comerciantes: el
 administrador la compara con la foto del carnet. La app la toma con la cámara
@@ -266,6 +298,19 @@ carnet (los dos lados) y la selfie de una persona se revisan como una sola solic
 
 ### `GET /documentos` 🔒
 Mis documentos con su `estado` (`pendiente`, `aprobado`, `rechazado`) y `observacion`.
+Cada uno trae además:
+
+| Campo | Para qué |
+|---|---|
+| `vence_en` | `"aaaa-mm-dd"` o `null` (el documento no vence) |
+| `vencido` | `true` si la fecha ya pasó (el mismo día todavía vale) → mostrar "Vencido" y botón para subir el nuevo |
+| `vence_pronto` | `true` si vence dentro de los próximos 15 días (`dias_aviso_vencimiento` en `configuracion`) → mostrar "Vence pronto" |
+
+**Aviso automático.** Cada día a las 8:00 (hora de Bolivia) corre `php artisan documentos:vencimientos`:
+avisa una sola vez cuando a un documento aprobado le quedan 15 días o menos
+(`notificacion` tipo `documento_por_vencer`: *"Tu licencia de conducir vence el 12/12/2026"*) y otra
+cuando ya venció (`documento_vencido`). Si un repartidor sigue en línea con un documento vencido,
+lo pone **fuera de línea** y se lo dice en el aviso.
 
 ### `GET /archivos/{ruta}`
 Devuelve una foto o archivo multimedia público (logo del negocio, productos,
@@ -335,6 +380,10 @@ Sin datos. Crea el perfil de repartidor **en revisión**. Respuesta **201**:
   y él y su vehículo quedan otra vez `pendiente`. Los documentos rechazados vuelven a
   aparecer en los faltantes para subirlos de nuevo.
 - Si está pendiente, aprobado o suspendido → **422** `{"message":"Ya estás registrado como repartidor."}`.
+- Edad: hay que tener **18 años o más**. Sin fecha de nacimiento → **422** en `fecha_nacimiento`
+  *"Escribe tu fecha de nacimiento."* (guardarla antes con `PUT /me`); menor de 18 →
+  *"Para ser repartidor tienes que tener 18 años o más."* Quien ya es repartidor no se bloquea; la
+  app le pide la fecha en `GET /me/faltantes/repartidor`.
 
 #### `GET /repartidor` 🔒
 Mi perfil (mismo formato que arriba) con el vehículo y, si lo rechazaron, el motivo:
@@ -618,6 +667,19 @@ Para ver y aceptar pedidos tiene que estar **aprobado**, **sin sanción**, con s
   a una moto no le aparece un pedido de camión.
 - Sus propias compras (o pedidos de su negocio) aparecen con `"propio": true`: no
   los puede aceptar (los lleva otro repartidor). Los demás traen `"propio": false`.
+
+**Documentos vencidos.** Con un documento aprobado que ya venció (licencia de conducir, SOAT
+de su vehículo), `PUT /repartidor/disponible` con `disponible: true` y `POST /pedidos/{id}/aceptar`
+responden **422** `{"message": "Tu licencia de conducir venció el 12/11/2026. Sube la nueva para seguir repartiendo."}`
+(si ya subió el nuevo y falta que lo aprueben: *"…Cuando aprobemos el documento nuevo podrás seguir repartiendo."*).
+Desconectarse siempre se puede.
+
+**Permisos del negocio vencidos.** Si a una licorería o farmacia se le vence un permiso
+(autorización de alcohol, licencia de funcionamiento, resolución del SEDES), sus bebidas alcohólicas
+o medicamentos dejan de salir en el catálogo (`GET /productos`, `GET /tiendas/{id}`; `GET /productos/{id}` → 404)
+y no se pueden pedir (**422** en `items.N.producto_id`: *"Un producto de tu carrito ya no está disponible…"*),
+igual que si nunca hubiera tenido el permiso. Vuelve cuando suba uno nuevo y lo aprueben.
+El comerciante lo ve en `GET /me/faltantes/comerciante` (`vencido: true`).
 
 Reglas y errores (**422**, en `errors.pedido`):
 

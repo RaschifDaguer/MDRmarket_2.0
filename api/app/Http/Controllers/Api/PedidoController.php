@@ -13,6 +13,7 @@ use App\Models\Producto;
 use App\Support\CobroQr;
 use App\Support\Envio;
 use App\Support\FlujoPedido;
+use App\Support\PermisosNegocio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -272,9 +273,10 @@ class PedidoController extends Controller
      */
     private function productosDelCatalogo(Negocio $negocio, Collection $items): Collection
     {
-        $catalogo = DB::table('v_catalogo_producto')
+        // Sin los productos de un permiso vencido (alcohol, medicamentos): ya no están disponibles.
+        $catalogo = PermisosNegocio::sinPermisosVencidos(DB::table('v_catalogo_producto')
             ->where('negocio_id', $negocio->id)
-            ->whereIn('id', $items->pluck('producto_id'))
+            ->whereIn('id', $items->pluck('producto_id')))
             ->get()
             ->keyBy('id');
 

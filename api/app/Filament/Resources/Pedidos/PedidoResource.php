@@ -6,6 +6,7 @@ use App\Filament\Estados;
 use App\Filament\Resources\Pedidos\Pages\ListPedidos;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
 use App\Models\Pedido;
+use App\Support\Bitacora;
 use App\Support\FlujoPedido;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -20,6 +21,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /** Todos los pedidos: para seguirlos y, si hace falta, cancelarlos. */
@@ -89,7 +91,10 @@ class PedidoResource extends Resource
             ->schema([Textarea::make('motivo')->label('Motivo')->required()->maxLength(255)])
             ->modalSubmitActionLabel('Cancelar pedido')
             ->action(function (Pedido $record, array $data) {
-                FlujoPedido::cambiar($record, 'cancelado', auth()->user(), 'admin', $data['motivo']);
+                DB::transaction(function () use ($record, $data) {
+                    FlujoPedido::cambiar($record, 'cancelado', auth()->user(), 'admin', $data['motivo']);
+                    Bitacora::anotar('pedido_cancelado', 'pedido', $record->id, 'Motivo: '.$data['motivo']);
+                });
                 Notification::make()->title('Pedido cancelado')->success()->send();
             });
     }

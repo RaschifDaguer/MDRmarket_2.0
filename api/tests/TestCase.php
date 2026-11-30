@@ -27,6 +27,8 @@ abstract class TestCase extends BaseTestCase
             'email' => 'prueba.'.Str::random(10).'@mdrmarket.local',
             'password' => 'Secreta123',
             'ci_numero' => (string) random_int(10000000, 99999999),
+            // Mayor de edad: para ser repartidor o registrar un negocio hace falta (ver Edad).
+            'fecha_nacimiento' => '1990-05-20',
             ...$datos,
         ]);
         if ($admin) {

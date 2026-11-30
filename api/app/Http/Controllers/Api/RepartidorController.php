@@ -8,6 +8,7 @@ use App\Models\Notificacion;
 use App\Models\Repartidor;
 use App\Models\TipoVehiculo;
 use App\Models\Vehiculo;
+use App\Support\Edad;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,6 +78,8 @@ class RepartidorController extends Controller
         if ($existente) {
             return $this->yaRegistrado();
         }
+
+        Edad::exigirMayor($usuario, 'Para ser repartidor tienes que tener 18 años o más.');
 
         try {
             $repartidor = $usuario->repartidor()->create();

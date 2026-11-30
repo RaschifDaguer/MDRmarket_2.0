@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Usuarios;
 
+use App\Filament\Edad;
 use App\Filament\Estados;
 use App\Filament\Resources\Usuarios\Pages\ListUsuarios;
 use App\Models\Usuario;
+use App\Support\Bitacora;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -15,6 +17,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /** Cuentas de la app: activar/desactivar y dar o quitar permiso de administrador. */
@@ -50,6 +53,13 @@ class UsuarioResource extends Resource
                     ->searchable(['nombre', 'apellido', 'email', 'ci_numero']),
                 TextColumn::make('ci_numero')->label('Carnet')->placeholder('—')->toggleable(),
                 TextColumn::make('telefono')->label('Teléfono')->placeholder('—')->toggleable(),
+                TextColumn::make('fecha_nacimiento')
+                    ->label('Nacimiento')
+                    ->state(fn (Usuario $record) => Edad::texto($record))
+                    ->description(fn (Usuario $record) => Edad::aviso($record))
+                    ->color(fn (Usuario $record) => Edad::aviso($record) ? 'danger' : null)
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('negocios_count')->label('Negocios')->alignCenter(),
                 TextColumn::make('pedidos_count')->label('Pedidos')->alignCenter(),
                 IconColumn::make('es_admin')->label('Admin')->boolean()->alignCenter(),
@@ -85,10 +95,14 @@ class UsuarioResource extends Resource
                 ? 'No podrá iniciar sesión y se cerrarán sus sesiones abiertas.'
                 : 'Podrá volver a iniciar sesión.')
             ->action(function (Usuario $record) {
-                $record->forceFill(['activo' => ! $record->activo])->save();
-                if (! $record->activo) {
-                    $record->tokens()->delete();
-                }
+                DB::transaction(function () use ($record) {
+                    $record->forceFill(['activo' => ! $record->activo])->save();
+                    if (! $record->activo) {
+                        $record->tokens()->delete();
+                    }
+                    Bitacora::anotar($record->activo ? 'cuenta_activada' : 'cuenta_desactivada', 'usuario', $record->id,
+                        "{$record->nombre_completo} ({$record->email})");
+                });
                 Notification::make()->title($record->activo ? 'Cuenta activada' : 'Cuenta desactivada')->success()->send();
             });
     }
@@ -105,7 +119,11 @@ class UsuarioResource extends Resource
                 ? 'Ya no podrá entrar a este panel.'
                 : 'Podrá entrar a este panel, aprobar negocios y documentos y cambiar la configuración.')
             ->action(function (Usuario $record) {
-                $record->forceFill(['es_admin' => ! $record->es_admin])->save();
+                DB::transaction(function () use ($record) {
+                    $record->forceFill(['es_admin' => ! $record->es_admin])->save();
+                    Bitacora::anotar($record->es_admin ? 'admin_otorgado' : 'admin_quitado', 'usuario', $record->id,
+                        "{$record->nombre_completo} ({$record->email})");
+                });
                 Notification::make()->title('Permiso actualizado')->success()->send();
             });
     }

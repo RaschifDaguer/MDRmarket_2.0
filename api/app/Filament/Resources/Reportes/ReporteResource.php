@@ -6,6 +6,7 @@ use App\Filament\Estados;
 use App\Filament\Resources\Reportes\Pages\ListReportes;
 use App\Models\Notificacion;
 use App\Models\Reporte;
+use App\Support\Bitacora;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -15,6 +16,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
@@ -113,15 +115,18 @@ class ReporteResource extends Resource
             ])
             ->modalSubmitActionLabel($etiqueta)
             ->action(function (Reporte $record, array $data) use ($estado) {
-                $record->forceFill([
-                    'estado' => $estado,
-                    'resolucion' => $data['resolucion'],
-                    'revisado_por' => auth()->id(),
-                    'revisado_en' => now(),
-                ])->save();
-                Notificacion::avisar($record->reportante_id, 'reporte_'.$estado,
-                    $estado === 'resuelto' ? 'Revisamos tu reporte' : 'Cerramos tu reporte',
-                    $data['resolucion'], $record->pedido_id);
+                DB::transaction(function () use ($record, $data, $estado) {
+                    $record->forceFill([
+                        'estado' => $estado,
+                        'resolucion' => $data['resolucion'],
+                        'revisado_por' => auth()->id(),
+                        'revisado_en' => now(),
+                    ])->save();
+                    Notificacion::avisar($record->reportante_id, 'reporte_'.$estado,
+                        $estado === 'resuelto' ? 'Revisamos tu reporte' : 'Cerramos tu reporte',
+                        $data['resolucion'], $record->pedido_id);
+                    Bitacora::anotar('reporte_'.$estado, 'reporte', $record->id, 'Respuesta: '.$data['resolucion']);
+                });
                 Notification::make()->title($estado === 'resuelto' ? 'Reporte resuelto' : 'Reporte descartado')->success()->send();
             });
     }

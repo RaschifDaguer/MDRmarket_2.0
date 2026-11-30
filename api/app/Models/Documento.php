@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Vencimientos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -23,11 +24,33 @@ class Documento extends Model
         'negocio_id',
         'archivo_url',
         'numero',
+        'vence_en',
+        'aviso_vencimiento_en',
+        'aviso_vencido_en',
     ];
 
     protected function casts(): array
     {
-        return ['revisado_en' => 'datetime'];
+        return [
+            'revisado_en' => 'datetime',
+            'vence_en' => 'date',
+            'aviso_vencimiento_en' => 'datetime',
+            'aviso_vencido_en' => 'datetime',
+        ];
+    }
+
+    /** ¿Ya pasó su fecha de vencimiento? (El mismo día de la fecha todavía vale.) */
+    public function vencido(): bool
+    {
+        return $this->vence_en !== null && $this->vence_en->toDateString() < Vencimientos::hoyTexto();
+    }
+
+    /** ¿Vence dentro de los próximos `dias_aviso_vencimiento` días (y todavía vale)? */
+    public function vencePronto(): bool
+    {
+        return $this->vence_en !== null
+            && ! $this->vencido()
+            && $this->vence_en->toDateString() <= Vencimientos::limiteAvisoTexto();
     }
 
     public function tipo(): BelongsTo
