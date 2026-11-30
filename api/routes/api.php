@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ArchivoController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\Comerciante;
+use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\DireccionController;
 use App\Http\Controllers\Api\DocumentoController;
 use App\Http\Controllers\Api\MapaController;
@@ -59,6 +60,9 @@ Route::get('/', function () {
 Route::prefix('auth')->group(function () {
     Route::post('registro', [AuthController::class, 'registro'])->middleware('throttle:registro');
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    // Recuperar la contraseña con un código de 6 dígitos que llega al correo.
+    Route::post('recuperar', [CuentaController::class, 'recuperar'])->middleware('throttle:recuperar');
+    Route::post('restablecer', [CuentaController::class, 'restablecer'])->middleware('throttle:restablecer');
     Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 });
 
@@ -116,6 +120,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Guardar o cambiar datos.
     Route::middleware('throttle:escritura')->group(function () {
         Route::put('me', [PerfilController::class, 'actualizar']);
+        Route::put('me/password', [CuentaController::class, 'cambiarPassword']);
+        Route::delete('me', [CuentaController::class, 'eliminar']);
         Route::put('me/vista', [AuthController::class, 'cambiarVista']);
         Route::post('me/terminos', [AuthController::class, 'aceptarTerminos']);
         Route::post('direcciones', [DireccionController::class, 'store']);
