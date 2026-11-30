@@ -7,6 +7,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract class Preferencias {
   Future<String?> leer(String clave);
   Future<void> guardar(String clave, String valor);
+
+  /// Borra el valor guardado (si no había nada, no pasa nada).
+  Future<void> borrar(String clave) => guardar(clave, '');
 }
 
 class PreferenciasSeguras implements Preferencias {
@@ -31,6 +34,15 @@ class PreferenciasSeguras implements Preferencias {
       // Sin almacenamiento (ej. navegador en modo privado): solo dura esta sesión.
     }
   }
+
+  @override
+  Future<void> borrar(String clave) async {
+    try {
+      await _storage.delete(key: 'pref_$clave');
+    } catch (_) {
+      // Igual que al guardar: si falla, la app sigue.
+    }
+  }
 }
 
 /// En memoria (pruebas).
@@ -44,6 +56,9 @@ class PreferenciasEnMemoria implements Preferencias {
 
   @override
   Future<void> guardar(String clave, String valor) async => datos[clave] = valor;
+
+  @override
+  Future<void> borrar(String clave) async => datos.remove(clave);
 }
 
 final preferenciasProvider = Provider<Preferencias>((ref) => const PreferenciasSeguras());

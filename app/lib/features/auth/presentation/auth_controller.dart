@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/storage/preferencias.dart';
+import '../../carrito/data/carrito_guardado.dart';
 import '../data/auth_repository.dart';
 import '../domain/usuario.dart';
 
@@ -36,13 +38,15 @@ class AuthController extends AsyncNotifier<Usuario?> {
   void actualizarUsuario(Usuario usuario) => state = AsyncData(usuario);
 
   Future<void> logout() async {
+    final id = state.value?.id;
     await _repo.logout();
     state = const AsyncData(null);
+    // Teléfono compartido: el carrito guardado de esta persona no se queda.
+    if (id != null) await CarritoGuardado(ref.read(preferenciasProvider)).borrar(id);
   }
 }
 
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, Usuario?>(AuthController.new);
+final authControllerProvider = AsyncNotifierProvider<AuthController, Usuario?>(AuthController.new);
 
 /// Número del usuario conectado (null si nadie). Cambia solo al entrar con otra
 /// cuenta o cerrar sesión (no al editar el perfil). Los repositorios con datos
