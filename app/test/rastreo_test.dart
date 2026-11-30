@@ -17,7 +17,12 @@ import 'falsos.dart';
 /// Rastreo del pedido en el mapa (módulo 9), con datos simulados: sin internet
 /// ni GPS real.
 void main() {
-  Seguimiento enCamino({int minutos = 8, double km = 2.4, Coordenada repartidor = const Coordenada(-17.776, -63.19)}) =>
+  Seguimiento enCamino({
+    int minutos = 8,
+    double km = 2.4,
+    Coordenada repartidor = const Coordenada(-17.776, -63.19),
+    int hace = 4,
+  }) =>
       Seguimiento(
         estado: EstadoPedido.enCamino,
         negocioNombre: 'Pollos Marta',
@@ -27,7 +32,7 @@ void main() {
         vehiculo: 'Moto',
         placa: '1234-ABC',
         repartidor: repartidor,
-        haceSegundos: 4,
+        haceSegundos: hace,
         distanciaKm: km,
         tiempoMin: minutos,
       );
@@ -122,6 +127,32 @@ void main() {
     await cerrar(tester);
   });
 
+  testWidgets('el repartidor perdió la señal: no finge que sigue en camino', (tester) async {
+    await abrirPedido(tester, seguimientos: [enCamino(hace: 95)]);
+    expect(find.text('Sin señal del repartidor'), findsOneWidget);
+    expect(find.textContaining('Su última ubicación es de hace 1 min'), findsOneWidget);
+    expect(find.textContaining('Llega en unos'), findsNothing);
+    expect(find.textContaining('A 2,4 km'), findsNothing);
+    await cerrar(tester);
+  });
+
+  testWidgets('el cliente se queda sin internet: lo que ve también envejece y vuelve solo', (tester) async {
+    final pedidos = await abrirPedido(tester);
+    expect(find.text('Llega en unos 8 min'), findsOneWidget);
+
+    pedidos.seguimientoSinInternet = true;
+    await tester.pump(intervaloSeguimiento * 9);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sin señal del repartidor'), findsOneWidget);
+
+    pedidos.seguimientoSinInternet = false;
+    await tester.pump(intervaloSeguimiento);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Llega en unos 8 min'), findsOneWidget);
+    expect(find.textContaining('actualizado hace 4 s'), findsOneWidget);
+    await cerrar(tester);
+  });
+
   testWidgets('todavía no lo recogió y está en la tienda: lo dice', (tester) async {
     const enTienda = Seguimiento(
       estado: EstadoPedido.listo,
@@ -186,6 +217,80 @@ void main() {
       await tester.pump(EnvioUbicacion.minimoEntreEnvios);
       expect(repartidor.ubicacionesEnviadas.last, const Coordenada(-17.782, -63.182));
       expect(repartidor.ubicacionesEnviadas, hasLength(2));
+      await cerrar(tester);
+    });
+
+    testWidgets('no usa los saltos imprecisos (wifi o antenas) si el GPS dio una buena hace poco', (tester) async {
+      final repartidor = conPedido();
+      final gps = StreamController<LecturaGps>();
+      addTearDown(gps.close);
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream));
+
+      gps.add(const LecturaGps(Coordenada(-17.780, -63.180), precisionM: 8));
+      await tester.pump(EnvioUbicacion.minimoEntreEnvios);
+      // El GPS pierde los satélites y el teléfono da un punto a ~400 m: no se manda.
+      gps.add(const LecturaGps(Coordenada(-17.784, -63.180), precisionM: 400));
+      await tester.pump(EnvioUbicacion.minimoEntreEnvios);
+      expect(repartidor.ubicacionesEnviadas, isNot(contains(const Coordenada(-17.784, -63.180))));
+      expect(repartidor.ubicacionesEnviadas.last, const Coordenada(-17.780, -63.180));
+
+      // Si no hay nada mejor por un rato, el punto aproximado sí se usa (es mejor que nada).
+      await tester.pump(EnvioUbicacion.vigenciaLecturaBuena);
+      gps.add(const LecturaGps(Coordenada(-17.785, -63.180), precisionM: 400));
+      await tester.pump(EnvioUbicacion.minimoEntreEnvios);
+      expect(repartidor.ubicacionesEnviadas.last, const Coordenada(-17.785, -63.180));
+      await cerrar(tester);
+    });
+
+    testWidgets('sin internet: avisa al repartidor y manda la más reciente cuando vuelve', (tester) async {
+      final repartidor = conPedido()..sinInternet = true;
+      final gps = StreamController<LecturaGps>();
+      addTearDown(gps.close);
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream));
+
+      gps.add(const LecturaGps(Coordenada(-17.780, -63.180), precisionM: 8));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const Key('aviso-internet')), findsNothing); // una falla suelta no alcanza
+
+      await tester.pump(EnvioUbicacion.minimoEntreEnvios); // reintenta y vuelve a fallar
+      expect(find.byKey(const Key('aviso-internet')), findsOneWidget);
+      expect(find.text('Sin internet: el cliente no ve dónde estás'), findsOneWidget);
+
+      repartidor.sinInternet = false;
+      gps.add(const LecturaGps(Coordenada(-17.781, -63.181), precisionM: 8));
+      await tester.pump(EnvioUbicacion.minimoEntreEnvios);
+      expect(repartidor.ubicacionesEnviadas.last, const Coordenada(-17.781, -63.181));
+      expect(find.byKey(const Key('aviso-internet')), findsNothing);
+      await cerrar(tester);
+    });
+
+    testWidgets('ubicación aproximada: manda igual, lo avisa y el botón pide la precisa', (tester) async {
+      final repartidor = conPedido();
+      var precisa = false;
+      LecturaGps? pedida;
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(
+            usuario: repartidorAprobado,
+            repartidor: repartidor,
+            fuenteGps: () => Stream.value(LecturaGps(const Coordenada(-17.78, -63.18), aproximada: !precisa)),
+            abrirAjustesGps: (lectura) async {
+              pedida = lectura;
+              precisa = true;
+            },
+          ));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('aviso-precisa')), findsOneWidget);
+      expect(find.text('Tu ubicación es aproximada'), findsOneWidget);
+      expect(repartidor.ubicacionesEnviadas, [const Coordenada(-17.78, -63.18)]);
+
+      await tester.ensureVisible(find.byKey(const Key('activar-precisa')));
+      await tester.tap(find.byKey(const Key('activar-precisa')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(pedida?.aproximada, isTrue);
+      expect(find.byKey(const Key('aviso-precisa')), findsNothing);
+      expect(tester.takeException(), isNull);
       await cerrar(tester);
     });
 

@@ -432,9 +432,14 @@ class PedidosFalso extends PedidosRepository {
   List<Seguimiento> seguimientos = const [];
   int consultasSeguimiento = 0;
 
+  /// Si es true, el rastreo falla como sin internet (el cliente se quedó sin señal).
+  bool seguimientoSinInternet = false;
+
   @override
-  Future<Seguimiento> seguimiento(int id) async =>
-      seguimientos[math.min(consultasSeguimiento++, seguimientos.length - 1)];
+  Future<Seguimiento> seguimiento(int id) async {
+    if (seguimientoSinInternet) throw ApiException('Sin conexión a internet.');
+    return seguimientos[math.min(consultasSeguimiento++, seguimientos.length - 1)];
+  }
 
   /// Calificaciones al repartidor que se enviaron.
   final calificacionesRepartidor = <({int repartidorId, int estrellas, List<String> etiquetas})>[];
@@ -867,8 +872,14 @@ class RepartidorFalso extends RepartidorRepository {
   /// Posiciones que mandó (rastreo).
   final ubicacionesEnviadas = <Coordenada>[];
 
+  /// Si es true, mandar la ubicación falla como sin internet.
+  bool sinInternet = false;
+
   @override
-  Future<void> enviarUbicacion(Coordenada punto) async => ubicacionesEnviadas.add(punto);
+  Future<void> enviarUbicacion(Coordenada punto) async {
+    if (sinInternet) throw ApiException('Sin conexión a internet.');
+    ubicacionesEnviadas.add(punto);
+  }
 }
 
 /// Ganancias de prueba: hoy Bs 12 (2 entregas), meta Bs 150; la semana Bs 61 con el sábado como mejor día.

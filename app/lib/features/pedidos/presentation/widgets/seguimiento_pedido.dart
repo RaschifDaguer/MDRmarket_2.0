@@ -31,6 +31,10 @@ final mapaSeguimientoProvider = Provider<MapaDelSeguimiento?>(
 /// cada 4 s mientras se mueve). Entre una y otra, la moto avanza sola en el mapa.
 const intervaloSeguimiento = Duration(seconds: 4);
 
+/// Si la última posición tiene más de estos segundos, el repartidor perdió la
+/// señal (aunque esté quieto, su app la repite cada 15 s).
+const segundosSinSenal = 30;
+
 /// "Llega en unos 8 min": mapa con el negocio, el cliente y el repartidor (o
 /// el texto, si no hay mapa) que se actualiza solo mientras el pedido va en
 /// camino, con la ruta por las calles. [alCambiarEstado] avisa si el pedido
@@ -52,6 +56,10 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
   Timer? _reloj;
   String? _vehiculo;
 
+  /// Segundos que lleva sin llegar una respuesta nueva de la API (si el que se
+  /// queda sin internet es el cliente, lo que ve también envejece).
+  int _segundosSinRespuesta = 0;
+
   /// La ruta por las calles desde donde va el repartidor (se recalcula si se desvía).
   late final _ruta = RutaViva(
     pedir: (puntos) => ref.read(mapasRepositoryProvider).ruta(puntos, vehiculo: vehiculoParaRuta(_vehiculo)),
@@ -60,10 +68,18 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
   @override
   void initState() {
     super.initState();
-    _reloj = Timer.periodic(intervaloSeguimiento, (_) => ref.invalidate(seguimientoProvider(widget.pedidoId)));
+    _reloj = Timer.periodic(intervaloSeguimiento, (_) {
+      final anterior = ref.read(seguimientoProvider(widget.pedidoId));
+      // La consulta anterior falló o todavía no contesta.
+      if (anterior.hasError || anterior.isLoading) {
+        setState(() => _segundosSinRespuesta += intervaloSeguimiento.inSeconds);
+      }
+      ref.invalidate(seguimientoProvider(widget.pedidoId));
+    });
     ref.listenManual(seguimientoProvider(widget.pedidoId), (_, nuevo) {
       final s = nuevo.value;
       if (s == null) return;
+      if (!nuevo.isLoading && !nuevo.hasError) _segundosSinRespuesta = 0; // llegó una respuesta nueva
       if (s.estado != widget.estado) widget.alCambiarEstado?.call();
       _vehiculo = s.vehiculo;
       _ruta.actualizar(
@@ -110,10 +126,15 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
         final rep = seguimiento.repartidor;
         final enLaCasa = recogido && rep != null && Ruta.metrosEntre(rep, seguimiento.destino) <= metrosParaLlegar;
         final enLaTienda = !recogido && rep != null && Ruta.metrosEntre(rep, seguimiento.negocio) <= metrosParaLlegar;
+        // Hace cuánto es la posición que se ve; si es vieja, no se finge que va en camino.
+        final hace = seguimiento.haceSegundos == null ? null : seguimiento.haceSegundos! + _segundosSinRespuesta;
+        final sinSenal = !enLaCasa && !enLaTienda && rep != null && hace != null && hace > segundosSinSenal;
         final titulo = enLaCasa
             ? '¡Tu repartidor llegó!'
             : enLaTienda
             ? 'Tu repartidor está en ${seguimiento.negocioNombre}'
+            : sinSenal
+            ? 'Sin señal del repartidor'
             : llega == null
             ? 'Esperando la ubicación del repartidor…'
             : 'Llega en unos $llega min';
@@ -127,7 +148,15 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
               if (mapa != null)
                 SizedBox(height: 260, child: mapa(seguimiento, _ruta.lineaRestante, ruta?.porCalles ?? false)),
               ListTile(
-                leading: Icon(enLaCasa ? Icons.where_to_vote : Icons.two_wheeler, color: c.primary, size: 32),
+                leading: Icon(
+                  enLaCasa
+                      ? Icons.where_to_vote
+                      : sinSenal
+                      ? Icons.signal_cellular_connected_no_internet_0_bar
+                      : Icons.two_wheeler,
+                  color: sinSenal ? c.onSurfaceVariant : c.primary,
+                  size: 32,
+                ),
                 title: Text(titulo, key: const Key('tiempo-estimado'), style: textos.titleMedium),
                 subtitle: Text(
                   [
@@ -135,11 +164,14 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
                       'Sal a recibirlo y dale tu PIN de entrega'
                     else if (enLaTienda)
                       'Está recogiendo tu pedido'
-                    else ...[
+                    else if (sinSenal) ...[
+                      'Su última ubicación es de hace ${_tiempo(hace)}',
+                      'se actualiza sola cuando vuelva la señal',
+                    ] else ...[
                       if (km != null) 'A ${km.toStringAsFixed(1).replaceAll('.', ',')} km',
                       recogido ? 'ya lo recogió' : 'pasa primero por ${seguimiento.negocioNombre}',
                     ],
-                    if (seguimiento.haceSegundos != null) 'actualizado ${_hace(seguimiento.haceSegundos!)}',
+                    if (hace != null && !sinSenal) 'actualizado hace ${_tiempo(hace)}',
                   ].join(' · '),
                   key: const Key('distancia-seguimiento'),
                   style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant),
@@ -168,7 +200,7 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
     );
   }
 
-  static String _hace(int segundos) => segundos < 60 ? 'hace $segundos s' : 'hace ${segundos ~/ 60} min';
+  static String _tiempo(int segundos) => segundos < 60 ? '$segundos s' : '${segundos ~/ 60} min';
 }
 
 /// Mapa con la tienda, el cliente (una persona) y el repartidor (la moto),
