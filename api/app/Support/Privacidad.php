@@ -32,7 +32,8 @@ class Privacidad
     /** @return list<array{titulo: string, parrafos: list<string>}> */
     public static function secciones(): array
     {
-        $contacto = (string) config('app.correo_contacto');
+        // Nunca vacío: si no hay correo de contacto, el mismo que envía los correos.
+        $contacto = (string) (config('app.correo_contacto') ?: config('mail.from.address'));
         $diasGps = (int) Configuracion::valor('dias_historial_gps', 30);
         $eliminar = url('/eliminar-cuenta');
         $terminos = url('/terminos');

@@ -16,8 +16,8 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     // Correo al que escriben los usuarios por sus datos (Política de privacidad).
-    // Si no se define CORREO_CONTACTO, es el mismo que envía los correos.
-    'correo_contacto' => env('CORREO_CONTACTO', env('MAIL_FROM_ADDRESS', 'hello@example.com')),
+    // Si CORREO_CONTACTO no está o está vacío, es el mismo que envía los correos.
+    'correo_contacto' => env('CORREO_CONTACTO') ?: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
 
     /*
     |--------------------------------------------------------------------------

@@ -38,4 +38,14 @@ class PrivacidadTest extends TestCase
 
         $this->getJson('/api/privacidad')->assertOk()->assertSee('contacto@mdrmarket.test');
     }
+
+    public function test_si_el_correo_de_contacto_esta_vacio_usa_el_que_envia_los_correos(): void
+    {
+        // Como queda al copiar .env.example (CORREO_CONTACTO= sin nada).
+        config(['app.correo_contacto' => '', 'mail.from.address' => 'envios@mdrmarket.test']);
+
+        $texto = collect(Privacidad::secciones())->pluck('parrafos')->flatten()->implode(' ');
+        $this->assertStringContainsString('escríbenos a envios@mdrmarket.test.', $texto);
+        $this->assertStringNotContainsString('escríbenos a .', $texto);
+    }
 }
