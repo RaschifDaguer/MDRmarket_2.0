@@ -436,6 +436,15 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
               label: const Text('Leer los términos y condiciones'),
             ),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('registro-ver-privacidad'),
+              onPressed: () => context.push('/privacidad'),
+              icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+              label: const Text('Leer la política de privacidad'),
+            ),
+          ),
         ],
       ),
     );

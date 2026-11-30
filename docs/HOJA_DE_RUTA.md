@@ -141,7 +141,7 @@ recorridos en vivo contra la API local.
 - [ ] Distancia real por calles con Google Directions (hoy: línea recta × `factor_ruta`).
 - [x] Pruebas automáticas de la API (`php artisan test`) por cada módulo.
 - [ ] Integración continua en GitHub Actions: `flutter analyze` + `flutter test` + pruebas de la API en cada PR.
-- [ ] Carrito guardado en el teléfono (hoy se pierde al cerrar la app).
+- [x] Carrito guardado en el teléfono (se guarda por usuario 7 días y se actualiza con el catálogo al abrir la app).
 - [ ] Limitar CORS al dominio real cuando exista versión web publicada.
 - [ ] Quitar `android:usesCleartextTraffic="true"` del `AndroidManifest.xml` cuando la app use solo HTTPS.
 - [ ] Cambiar `APP_KEY` de Railway si alguna vez se expone (cierra todas las sesiones).

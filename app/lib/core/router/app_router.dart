@@ -9,7 +9,11 @@ import '../../features/notificaciones/presentation/notificaciones_screen.dart';
 import '../../features/pedidos/presentation/pedido_enviado_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/recuperar_screen.dart';
 import '../../features/auth/presentation/registro_screen.dart';
+import '../../features/cuenta/presentation/cambiar_password_screen.dart';
+import '../../features/cuenta/presentation/eliminar_cuenta_screen.dart';
+import '../../features/privacidad/presentation/privacidad_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/carrito/presentation/carrito_screen.dart';
 import '../../features/catalogo/presentation/producto_screen.dart';
@@ -42,13 +46,13 @@ int _id(GoRouterState estado) => int.tryParse(estado.pathParameters['id'] ?? '')
 /// - sin sesión                       -> /login (o /registro)
 /// - con sesión, sin aceptar términos -> /aceptar-terminos
 /// - con sesión                       -> /inicio
-/// /terminos (solo leerlos) se abre con o sin sesión.
+/// /terminos y /privacidad (solo leerlos) se abren con o sin sesión.
 final routerProvider = Provider<GoRouter>((ref) {
   final cambiosDeSesion = ValueNotifier(0);
   ref.listen(authControllerProvider, (_, _) => cambiosDeSesion.value++);
   ref.onDispose(cambiosDeSesion.dispose);
 
-  const rutasPublicas = {'/login', '/registro'};
+  const rutasPublicas = {'/login', '/registro', '/recuperar'};
   const aceptarTerminos = '/aceptar-terminos';
 
   return GoRouter(
@@ -59,7 +63,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final sesion = ref.read(authControllerProvider);
 
       if (sesion is! AsyncData) return ruta == '/splash' ? null : '/splash';
-      if (ruta == '/terminos') return null;
+      if (ruta == '/terminos' || ruta == '/privacidad') return null;
 
       final usuario = sesion.value;
       if (usuario == null) return rutasPublicas.contains(ruta) ? null : '/login';
@@ -72,6 +76,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/registro', builder: (_, _) => const RegistroScreen()),
+      GoRoute(path: '/recuperar', builder: (_, _) => const RecuperarScreen()),
+      GoRoute(path: '/privacidad', builder: (_, _) => const PrivacidadScreen()),
+      GoRoute(path: '/cuenta/password', builder: (_, _) => const CambiarPasswordScreen()),
+      GoRoute(path: '/cuenta/eliminar', builder: (_, _) => const EliminarCuentaScreen()),
       GoRoute(path: '/terminos', builder: (_, _) => const TerminosScreen()),
       GoRoute(path: aceptarTerminos, builder: (_, _) => const TerminosScreen(aceptar: true)),
       GoRoute(path: '/inicio', builder: (_, _) => const InicioScreen()),

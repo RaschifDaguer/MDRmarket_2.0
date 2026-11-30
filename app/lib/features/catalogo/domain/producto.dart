@@ -12,12 +12,21 @@ class NegocioResumen {
   final bool abierto;
 
   factory NegocioResumen.fromJson(Map<String, dynamic> json) => NegocioResumen(
-        id: json['id'] as int,
-        nombre: json['nombre'] as String,
-        logoUrl: json['logo_url'] as String?,
-        rating: (json['rating_promedio'] as num?)?.toDouble(),
-        abierto: json['abierto'] != false,
-      );
+    id: json['id'] as int,
+    nombre: json['nombre'] as String,
+    logoUrl: json['logo_url'] as String?,
+    rating: (json['rating_promedio'] as num?)?.toDouble(),
+    abierto: json['abierto'] != false,
+  );
+
+  /// Mismo formato que lee [NegocioResumen.fromJson].
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nombre': nombre,
+    'logo_url': logoUrl,
+    'rating_promedio': rating,
+    'abierto': abierto,
+  };
 }
 
 /// Producto del catálogo, con el precio final (ya con la oferta vigente).
@@ -82,6 +91,24 @@ class Producto {
       negocio: NegocioResumen.fromJson(json['negocio'] as Map<String, dynamic>),
     );
   }
+
+  /// Mismo formato que lee [Producto.fromJson] (para guardar el carrito).
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nombre': nombre,
+    'descripcion': descripcion,
+    'precio': precio,
+    'precio_final': precioFinal,
+    'en_oferta': enOferta,
+    'descuento_pct': descuentoPct,
+    'stock': stock,
+    'rating_promedio': rating,
+    'total_resenas': totalResenas,
+    'imagen_url': imagenUrl,
+    'categoria': categoria == null ? null : {'nombre': categoria, 'icono': categoriaIcono},
+    'solo_mayores': soloMayores,
+    'negocio': negocio.toJson(),
+  };
 }
 
 /// Detalle de un producto: todas sus fotos, reseñas y datos del negocio.

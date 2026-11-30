@@ -9,6 +9,7 @@ import '../../auth/domain/usuario.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../notificaciones/data/notificaciones_repository.dart';
 import '../../pedidos/data/pedidos_repository.dart';
+import 'widgets/seguridad_privacidad.dart';
 
 /// Pestaña "Cuenta" del cliente: sus datos, números, vistas (comercio y
 /// repartidor), direcciones, notificaciones, tema, ayuda y cerrar sesión.
@@ -123,6 +124,8 @@ class CuentaView extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: AppEspacios.l),
+              const SeguridadPrivacidad(),
               const SizedBox(height: AppEspacios.m),
               OutlinedButton.icon(
                 key: const Key('cerrar-sesion'),

@@ -31,19 +31,19 @@ class DatosRegistro {
   final String? telefono;
 
   Map<String, dynamic> toJson() => {
-        'nombre': nombre,
-        'apellido': apellido,
-        'email': email,
-        'password': password,
-        'password_confirmation': passwordConfirmacion,
-        'ci_numero': ciNumero,
-        if (ciComplemento != null && ciComplemento!.isNotEmpty) 'ci_complemento': ciComplemento,
-        if (ciExpedido != null) 'ci_expedido': ciExpedido,
-        if (telefono != null && telefono!.isNotEmpty) 'telefono': telefono,
-        // Marcó "Acepto los Términos y condiciones" (sin eso no se llega aquí).
-        'acepta_terminos': true,
-        'dispositivo': 'app-flutter',
-      };
+    'nombre': nombre,
+    'apellido': apellido,
+    'email': email,
+    'password': password,
+    'password_confirmation': passwordConfirmacion,
+    'ci_numero': ciNumero,
+    if (ciComplemento != null && ciComplemento!.isNotEmpty) 'ci_complemento': ciComplemento,
+    if (ciExpedido != null) 'ci_expedido': ciExpedido,
+    if (telefono != null && telefono!.isNotEmpty) 'telefono': telefono,
+    // Marcó "Acepto los Términos y condiciones" (sin eso no se llega aquí).
+    'acepta_terminos': true,
+    'dispositivo': 'app-flutter',
+  };
 }
 
 /// Habla con las rutas de cuenta de la API y guarda el token.
@@ -53,13 +53,11 @@ class AuthRepository {
   final Dio _dio;
   final TokenStorage _tokens;
 
-  Future<Usuario> login(String email, String password) => _conToken(() => _dio.post(
-        '/auth/login',
-        data: {'email': email, 'password': password, 'dispositivo': 'app-flutter'},
-      ));
+  Future<Usuario> login(String email, String password) => _conToken(
+    () => _dio.post('/auth/login', data: {'email': email, 'password': password, 'dispositivo': 'app-flutter'}),
+  );
 
-  Future<Usuario> registro(DatosRegistro datos) =>
-      _conToken(() => _dio.post('/auth/registro', data: datos.toJson()));
+  Future<Usuario> registro(DatosRegistro datos) => _conToken(() => _dio.post('/auth/registro', data: datos.toJson()));
 
   /// Usuario de la sesión guardada, o null si no hay sesión (o expiró).
   Future<Usuario?> usuarioActual() async {
@@ -94,6 +92,10 @@ class AuthRepository {
     }
     await _tokens.borrar();
   }
+
+  /// Cierra la sesión solo en el teléfono, sin llamar a la API. Para cuando el
+  /// servidor ya anuló el token (ej. después de eliminar la cuenta).
+  Future<void> cerrarSesionLocal() => _tokens.borrar();
 
   Future<Usuario> _conToken(Future<Response<dynamic>> Function() peticion) async {
     try {

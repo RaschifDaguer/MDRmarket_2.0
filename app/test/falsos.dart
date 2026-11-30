@@ -950,6 +950,9 @@ List overridesFalsos({
   MapasFalso? mapas,
   Future<void> Function(LecturaGps)? abrirAjustesGps,
   Future<Coordenada?> Function()? leerGpsUnaVez,
+
+  /// Otra sesión (ej. sin nadie conectado o que se pueda cerrar) en vez de [SesionFalsa].
+  AuthController Function()? sesion,
 }) => [
   repartidorRepositoryProvider.overrideWithValue(repartidor ?? RepartidorFalso()),
   if (perfil != null) perfilRepositoryProvider.overrideWithValue(perfil),
@@ -969,7 +972,7 @@ List overridesFalsos({
   leerGpsUnaVezProvider.overrideWithValue(leerGpsUnaVez ?? () async => fuenteGps == null ? gps.punto : null),
   // Sin clave de Google Maps (como en las pruebas); se puede pasar un mapa falso.
   mapaSeguimientoProvider.overrideWithValue(mapa),
-  authControllerProvider.overrideWith(() => SesionFalsa(usuario)),
+  authControllerProvider.overrideWith(sesion ?? () => SesionFalsa(usuario)),
   catalogoRepositoryProvider.overrideWithValue(catalogo ?? CatalogoFalso()),
   pedidosRepositoryProvider.overrideWithValue(pedidos ?? PedidosFalso()),
   miNegocioRepositoryProvider.overrideWithValue(miNegocio ?? MiNegocioFalso()),

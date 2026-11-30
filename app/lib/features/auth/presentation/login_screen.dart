@@ -42,6 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _enviando = true;
       _error = null;
     });
+    ref.read(avisoLoginProvider.notifier).borrar();
     try {
       // Si sale bien, el router lleva solo a la pantalla de inicio.
       await ref.read(authControllerProvider.notifier).login(_email.text.trim(), _password.text);
@@ -79,16 +80,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: AppEspacios.m - 2),
                       Aparecer(
                         orden: 1,
-                        child: Text('MDR Market',
-                            style: textos.headlineMedium?.copyWith(color: Colors.white)),
+                        child: Text('MDR Market', style: textos.headlineMedium?.copyWith(color: Colors.white)),
                       ),
                       const SizedBox(height: AppEspacios.xs),
                       Aparecer(
                         orden: 2,
-                        child: Text('Bienvenido de nuevo. Pide lo que necesites, te lo llevamos.',
-                            textAlign: TextAlign.center,
-                            style: textos.bodyLarge
-                                ?.copyWith(color: Colors.white.withValues(alpha: 0.85))),
+                        child: Text(
+                          'Bienvenido de nuevo. Pide lo que necesites, te lo llevamos.',
+                          textAlign: TextAlign.center,
+                          style: textos.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                        ),
                       ),
                     ],
                   ),
@@ -104,11 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: AppEspacios.m + 4),
                       child: Temblor(
                         disparo: _temblores,
-                        child: Tarjeta3D(
-                          inclinacionMax: 3,
-                          reaccionarAlDedo: false,
-                          child: _formulario(animar),
-                        ),
+                        child: Tarjeta3D(inclinacionMax: 3, reaccionarAlDedo: false, child: _formulario(animar)),
                       ),
                     ),
                   ),
@@ -122,6 +119,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _formulario(bool animar) {
+    final aviso = ref.watch(avisoLoginProvider);
     return Form(
       key: _form,
       child: Column(
@@ -160,6 +158,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               validator: (v) => (v == null || v.isEmpty) ? 'Escribe tu contraseña' : null,
             ),
           ),
+          // Aviso de que todo salió bien (cuenta eliminada, contraseña cambiada).
+          if (aviso != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppEspacios.m),
+              child: Container(
+                key: const Key('login-aviso'),
+                padding: const EdgeInsets.all(AppEspacios.m - 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppRadios.campo),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.onSecondaryContainer),
+                    const SizedBox(width: AppEspacios.m - 4),
+                    Expanded(
+                      child: Text(
+                        aviso,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // El aviso de error se abre suavemente en vez de aparecer de golpe.
           AnimatedSize(
             duration: animar ? AppMovimiento.normal : Duration.zero,
@@ -174,13 +200,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: AppEspacios.l),
           Aparecer(
             orden: 5,
-            child: BotonPrincipal(
-              texto: 'Iniciar sesión',
-              cargando: _enviando,
-              onPressed: _entrar,
-            ),
+            child: BotonPrincipal(texto: 'Iniciar sesión', cargando: _enviando, onPressed: _entrar),
           ),
-          const SizedBox(height: AppEspacios.s + 4),
+          TextButton(
+            key: const Key('login-olvide'),
+            onPressed: _enviando ? null : () => context.push('/recuperar'),
+            child: const Text('¿Olvidaste tu contraseña?'),
+          ),
           Aparecer(
             orden: 6,
             child: TextButton(
