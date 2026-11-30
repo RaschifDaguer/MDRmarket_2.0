@@ -389,6 +389,16 @@ class CuentaTest extends TestCase
         return $codigo;
     }
 
+    public function test_el_correo_del_codigo_va_en_html_y_en_texto(): void
+    {
+        $correo = new CodigoRecuperacion('Marta', '482913', 15);
+
+        // Los correos solo en HTML caen más seguido en spam: va también en texto.
+        $correo->assertSeeInHtml('482913')->assertSeeInHtml('Hola Marta');
+        $correo->assertSeeInText('482913')->assertSeeInText('Vale por 15 minutos');
+        $correo->assertDontSeeInText('<p>', false);
+    }
+
     private function datosRestablecer(Usuario $usuario, string $codigo): array
     {
         return [

@@ -251,6 +251,46 @@ void main() {
       expect(find.text('Las contraseñas no coinciden'), findsOneWidget);
       expect(cuenta.passwordNueva, isNull);
     });
+
+    testWidgets('el aviso de que no coinciden se va apenas las corrige, sin volver a tocar el botón', (tester) async {
+      await abrirApp(tester, null);
+      await tocar(tester, find.byKey(const Key('login-olvide')));
+      await tester.enterText(find.byKey(const Key('recuperar-email')), 'marta@correo.com');
+      await tocar(tester, find.byKey(const Key('recuperar-enviar')));
+      expect(find.textContaining('revisa la carpeta de spam'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('recuperar-codigo')), '654321');
+
+      // Toca "Cambiar contraseña" antes de terminar de escribir la segunda.
+      await tester.enterText(find.byKey(const Key('campo-password-nueva')), 'Secreta1234');
+      await tester.enterText(find.byKey(const Key('campo-password-repetir')), 'Secreta12');
+      await tocar(tester, find.byKey(const Key('recuperar-cambiar')));
+      expect(find.text('Las contraseñas no coinciden'), findsOneWidget);
+
+      // Termina de escribirla: el aviso se va solo.
+      await tester.enterText(find.byKey(const Key('campo-password-repetir')), 'Secreta1234');
+      await tester.pump();
+      expect(find.text('Las contraseñas no coinciden'), findsNothing);
+
+      // Lo mismo si la que corrige es la primera.
+      await tester.enterText(find.byKey(const Key('campo-password-nueva')), 'Secreta123');
+      await tocar(tester, find.byKey(const Key('recuperar-cambiar')));
+      expect(find.text('Las contraseñas no coinciden'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('campo-password-nueva')), 'Secreta1234');
+      await tester.pump();
+      expect(find.text('Las contraseñas no coinciden'), findsNothing);
+
+      // Y el de los requisitos, cuando ya los cumple.
+      await tester.enterText(find.byKey(const Key('campo-password-nueva')), 'secreta');
+      await tocar(tester, find.byKey(const Key('recuperar-cambiar')));
+      expect(find.text('La contraseña no cumple los requisitos'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('campo-password-nueva')), 'Secreta1234');
+      await tester.pump();
+      expect(find.text('La contraseña no cumple los requisitos'), findsNothing);
+      expect(find.text('Las contraseñas no coinciden'), findsNothing);
+
+      await tocar(tester, find.byKey(const Key('recuperar-cambiar')));
+      expect(cuenta.passwordNueva, 'Secreta1234');
+    });
   });
 
   group('Política de privacidad', () {
