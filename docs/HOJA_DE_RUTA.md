@@ -135,7 +135,7 @@ delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo
 - [ ] Distancia real por calles con Google Directions (hoy: línea recta × `factor_ruta`).
 - [x] Pruebas automáticas de la API (`php artisan test`) por cada módulo.
 - [x] Integración continua en GitHub Actions: `flutter analyze` + `flutter test` + pruebas de la API en cada PR. — `.github/workflows/pruebas.yml`
-- [ ] Carrito guardado en el teléfono (hoy se pierde al cerrar la app).
+- [x] Carrito guardado en el teléfono (se guarda por usuario 7 días y se actualiza con el catálogo al abrir la app).
 - [ ] Limitar CORS al dominio real cuando exista versión web publicada.
 - [x] Quitar `android:usesCleartextTraffic="true"` del `AndroidManifest.xml` cuando la app use solo HTTPS. — ahora solo en el manifest de debug
 - [ ] Cambiar `APP_KEY` del servidor si alguna vez se expone (cierra todas las sesiones).
