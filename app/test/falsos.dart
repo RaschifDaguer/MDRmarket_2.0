@@ -999,26 +999,20 @@ Ruta rutaEnL(List<Coordenada> puntos) {
   for (var t = 0; t < puntos.length - 1; t++) {
     final a = puntos[t], b = puntos[t + 1];
     final codo = Coordenada(a.latitud, b.longitud);
-    pasos.add(
-      PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t),
-    );
+    pasos.add(PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t));
     linea.add(codo);
-    pasos.add(
-      PasoRuta(
-        instruccion: 'Gira a la derecha hacia Av. Busch',
-        tipo: 'turn',
-        modificador: 'right',
-        calle: 'Av. Busch',
-        punto: codo,
-        indice: linea.length - 1,
-        tramo: t,
-      ),
-    );
+    pasos.add(PasoRuta(
+      instruccion: 'Gira a la derecha hacia Av. Busch',
+      tipo: 'turn',
+      modificador: 'right',
+      calle: 'Av. Busch',
+      punto: codo,
+      indice: linea.length - 1,
+      tramo: t,
+    ));
     linea.add(b);
     fines.add(linea.length - 1);
-    pasos.add(
-      PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t),
-    );
+    pasos.add(PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t));
   }
   final recta = Ruta.recta(linea);
   return Ruta(

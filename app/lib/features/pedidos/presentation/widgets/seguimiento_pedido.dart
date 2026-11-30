@@ -82,7 +82,10 @@ class _SeguimientoPedidoState extends ConsumerState<SeguimientoPedido> {
       if (!nuevo.isLoading && !nuevo.hasError) _segundosSinRespuesta = 0; // llegó una respuesta nueva
       if (s.estado != widget.estado) widget.alCambiarEstado?.call();
       _vehiculo = s.vehiculo;
-      _ruta.actualizar(origen: s.repartidor, paradas: [if (s.estado != EstadoPedido.enCamino) s.negocio, s.destino]);
+      _ruta.actualizar(
+        origen: s.repartidor,
+        paradas: [if (s.estado != EstadoPedido.enCamino) s.negocio, s.destino],
+      );
     }, fireImmediately: true);
   }
 

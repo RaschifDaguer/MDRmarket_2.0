@@ -238,14 +238,12 @@ class EnvioUbicacion extends Notifier<EstadoGps> {
     _fallasDeRed = 0;
     _relojLatido = Timer.periodic(latido, (_) => _alLatir());
     _relojVigia = Timer.periodic(vigia, (_) => _vigilar());
-    _ciclo = AppLifecycleListener(
-      onResume: () {
-        // Vuelve de los ajustes: quizá ya encendió el GPS, dio el permiso o activó "Precisa".
-        if (state == EstadoGps.sinPermiso || state == EstadoGps.gpsApagado || state == EstadoGps.aproximada) {
-          reintentar();
-        }
-      },
-    );
+    _ciclo = AppLifecycleListener(onResume: () {
+      // Vuelve de los ajustes: quizá ya encendió el GPS, dio el permiso o activó "Precisa".
+      if (state == EstadoGps.sinPermiso || state == EstadoGps.gpsApagado || state == EstadoGps.aproximada) {
+        reintentar();
+      }
+    });
     Future.microtask(_escuchar);
     return EstadoGps.buscando;
   }
@@ -253,9 +251,11 @@ class EnvioUbicacion extends Notifier<EstadoGps> {
   void _escuchar() {
     if (!ref.mounted) return;
     _gps?.cancel();
-    _gps = ref
-        .read(fuenteGpsProvider)()
-        .listen(_alLeer, onError: (_) => _alLeer(const LecturaGps(null, gpsApagado: true)), cancelOnError: false);
+    _gps = ref.read(fuenteGpsProvider)().listen(
+      _alLeer,
+      onError: (_) => _alLeer(const LecturaGps(null, gpsApagado: true)),
+      cancelOnError: false,
+    );
   }
 
   /// Vuelve a intentar leer el GPS (ej. después de encenderlo).

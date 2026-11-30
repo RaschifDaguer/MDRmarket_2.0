@@ -22,36 +22,28 @@ void main() {
     double km = 2.4,
     Coordenada repartidor = const Coordenada(-17.776, -63.19),
     int hace = 4,
-  }) => Seguimiento(
-    estado: EstadoPedido.enCamino,
-    negocioNombre: 'Pollos Marta',
-    negocio: const Coordenada(-17.7745, -63.1935),
-    destino: const Coordenada(-17.79, -63.18),
-    repartidorNombre: 'Diego Rodríguez',
-    vehiculo: 'Moto',
-    placa: '1234-ABC',
-    repartidor: repartidor,
-    haceSegundos: hace,
-    distanciaKm: km,
-    tiempoMin: minutos,
-  );
+  }) =>
+      Seguimiento(
+        estado: EstadoPedido.enCamino,
+        negocioNombre: 'Pollos Marta',
+        negocio: const Coordenada(-17.7745, -63.1935),
+        destino: const Coordenada(-17.79, -63.18),
+        repartidorNombre: 'Diego Rodríguez',
+        vehiculo: 'Moto',
+        placa: '1234-ABC',
+        repartidor: repartidor,
+        haceSegundos: hace,
+        distanciaKm: km,
+        tiempoMin: minutos,
+      );
 
   /// El detalle del pedido del cliente, en camino y con repartidor.
-  Future<PedidosFalso> abrirPedido(
-    WidgetTester tester, {
-    ThemeData? tema,
-    List<Seguimiento>? seguimientos,
-    MapaDelSeguimiento? mapa,
-    MapasFalso? mapas,
-  }) async {
+  Future<PedidosFalso> abrirPedido(WidgetTester tester,
+      {ThemeData? tema, List<Seguimiento>? seguimientos, MapaDelSeguimiento? mapa, MapasFalso? mapas}) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(estado: EstadoPedido.enCamino, conRepartidor: true))
       ..seguimientos = seguimientos ?? [enCamino()];
-    await abrirConFalsos(
-      tester,
-      const PedidoScreen(pedidoId: 42),
-      overrides: overridesFalsos(usuario: cliente, pedidos: pedidos, mapa: mapa, mapas: mapas),
-      tema: tema,
-    );
+    await abrirConFalsos(tester, const PedidoScreen(pedidoId: 42),
+        overrides: overridesFalsos(usuario: cliente, pedidos: pedidos, mapa: mapa, mapas: mapas), tema: tema);
     await tester.pump(const Duration(milliseconds: 300));
     return pedidos;
   }
@@ -90,13 +82,10 @@ void main() {
   }
 
   testWidgets('se actualiza solo cada pocos segundos', (tester) async {
-    final pedidos = await abrirPedido(
-      tester,
-      seguimientos: [
-        enCamino(),
-        enCamino(minutos: 3, km: 0.9, repartidor: const Coordenada(-17.786, -63.183)),
-      ],
-    );
+    final pedidos = await abrirPedido(tester, seguimientos: [
+      enCamino(),
+      enCamino(minutos: 3, km: 0.9, repartidor: const Coordenada(-17.786, -63.183)),
+    ]);
     expect(find.text('Llega en unos 8 min'), findsOneWidget);
 
     await tester.pump(intervaloSeguimiento + const Duration(seconds: 1)); // pasa el intervalo de 4 s
@@ -186,16 +175,13 @@ void main() {
       final callado = StreamController<LecturaGps>.broadcast(); // el GPS preciso no da nada
       addTearDown(callado.close);
       Coordenada? aproximada;
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(
-          usuario: repartidorAprobado,
-          repartidor: repartidor,
-          fuenteGps: () => callado.stream,
-          leerGpsUnaVez: () async => aproximada,
-        ),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(
+            usuario: repartidorAprobado,
+            repartidor: repartidor,
+            fuenteGps: () => callado.stream,
+            leerGpsUnaVez: () async => aproximada,
+          ));
       await tester.pump(EnvioUbicacion.vigia * 2 + const Duration(seconds: 1));
       expect(find.byKey(const Key('aviso-senal')), findsOneWidget);
       expect(find.text('Buscando la señal del GPS…'), findsOneWidget);
@@ -209,19 +195,15 @@ void main() {
       await cerrar(tester);
     });
 
-    RepartidorFalso conPedido() =>
-        RepartidorFalso(perfil: const PerfilRepartidor(estado: 'aprobado', disponible: true))
-          ..actual = pedidoDeEjemplo(estado: EstadoPedido.enCamino, paraNegocio: true);
+    RepartidorFalso conPedido() => RepartidorFalso(perfil: const PerfilRepartidor(estado: 'aprobado', disponible: true))
+      ..actual = pedidoDeEjemplo(estado: EstadoPedido.enCamino, paraNegocio: true);
 
     testWidgets('manda cada posición nueva, sin pasarse del límite de la API', (tester) async {
       final repartidor = conPedido();
       final gps = StreamController<LecturaGps>();
       addTearDown(gps.close);
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream));
 
       gps.add(const LecturaGps(Coordenada(-17.780, -63.180)));
       await tester.pump(const Duration(milliseconds: 50));
@@ -242,11 +224,8 @@ void main() {
       final repartidor = conPedido();
       final gps = StreamController<LecturaGps>();
       addTearDown(gps.close);
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream));
 
       gps.add(const LecturaGps(Coordenada(-17.780, -63.180), precisionM: 8));
       await tester.pump(EnvioUbicacion.minimoEntreEnvios);
@@ -268,11 +247,8 @@ void main() {
       final repartidor = conPedido()..sinInternet = true;
       final gps = StreamController<LecturaGps>();
       addTearDown(gps.close);
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor, fuenteGps: () => gps.stream));
 
       gps.add(const LecturaGps(Coordenada(-17.780, -63.180), precisionM: 8));
       await tester.pump(const Duration(milliseconds: 50));
@@ -294,19 +270,16 @@ void main() {
       final repartidor = conPedido();
       var precisa = false;
       LecturaGps? pedida;
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(
-          usuario: repartidorAprobado,
-          repartidor: repartidor,
-          fuenteGps: () => Stream.value(LecturaGps(const Coordenada(-17.78, -63.18), aproximada: !precisa)),
-          abrirAjustesGps: (lectura) async {
-            pedida = lectura;
-            precisa = true;
-          },
-        ),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(
+            usuario: repartidorAprobado,
+            repartidor: repartidor,
+            fuenteGps: () => Stream.value(LecturaGps(const Coordenada(-17.78, -63.18), aproximada: !precisa)),
+            abrirAjustesGps: (lectura) async {
+              pedida = lectura;
+              precisa = true;
+            },
+          ));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('aviso-precisa')), findsOneWidget);
       expect(find.text('Tu ubicación es aproximada'), findsOneWidget);
@@ -323,11 +296,8 @@ void main() {
 
     testWidgets('quieto: repite la última posición cada pocos segundos (el cliente ve que sigue)', (tester) async {
       final repartidor = conPedido();
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor));
       await tester.pump(const Duration(milliseconds: 100));
       expect(repartidor.ubicacionesEnviadas, hasLength(1));
       await tester.pump(EnvioUbicacion.latido * 2 + const Duration(seconds: 1));
@@ -338,11 +308,8 @@ void main() {
 
     testWidgets('sin pedido activo no lee ni manda nada', (tester) async {
       final repartidor = RepartidorFalso(perfil: const PerfilRepartidor(estado: 'aprobado', disponible: true));
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(usuario: repartidorAprobado, repartidor: repartidor));
       await tester.pump(EnvioUbicacion.latido * 2);
       expect(repartidor.ubicacionesEnviadas, isEmpty);
       await cerrar(tester);
@@ -352,21 +319,18 @@ void main() {
       final repartidor = conPedido();
       var permiso = false;
       var ajustesAbiertos = 0;
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(
-          usuario: repartidorAprobado,
-          repartidor: repartidor,
-          fuenteGps: () => Stream.value(
-            permiso ? const LecturaGps(Coordenada(-17.78, -63.18)) : const LecturaGps(null, sinPermiso: true),
-          ),
-          abrirAjustesGps: (_) async {
-            ajustesAbiertos++;
-            permiso = true;
-          },
-        ),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(
+            usuario: repartidorAprobado,
+            repartidor: repartidor,
+            fuenteGps: () => Stream.value(
+              permiso ? const LecturaGps(Coordenada(-17.78, -63.18)) : const LecturaGps(null, sinPermiso: true),
+            ),
+            abrirAjustesGps: (_) async {
+              ajustesAbiertos++;
+              permiso = true;
+            },
+          ));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('aviso-ubicacion')), findsOneWidget);
       expect(find.text('Necesitamos tu ubicación para repartir'), findsOneWidget);
@@ -384,17 +348,14 @@ void main() {
     testWidgets('GPS apagado: lo dice y reintenta solo cuando lo enciende', (tester) async {
       final repartidor = conPedido();
       var encendido = false;
-      await abrirConFalsos(
-        tester,
-        const VistaRepartidor(),
-        overrides: overridesFalsos(
-          usuario: repartidorAprobado,
-          repartidor: repartidor,
-          fuenteGps: () => Stream.value(
-            encendido ? const LecturaGps(Coordenada(-17.78, -63.18)) : const LecturaGps(null, gpsApagado: true),
-          ),
-        ),
-      );
+      await abrirConFalsos(tester, const VistaRepartidor(),
+          overrides: overridesFalsos(
+            usuario: repartidorAprobado,
+            repartidor: repartidor,
+            fuenteGps: () => Stream.value(
+              encendido ? const LecturaGps(Coordenada(-17.78, -63.18)) : const LecturaGps(null, gpsApagado: true),
+            ),
+          ));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Enciende tu GPS para repartir'), findsOneWidget);
       expect(find.text('Encender GPS'), findsOneWidget);
