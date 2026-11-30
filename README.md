@@ -30,6 +30,17 @@ Esta guía es para alguien que recién empieza: síguela en orden.
 
 ## Novedades
 
+**Cuenta y privacidad**
+- **Recuperar la contraseña** con un código de 6 números que llega al correo (vale 15 minutos). Para que el correo salga, el servidor necesita una cuenta de correo: ver "Correo" en [servidor/README.md](servidor/README.md).
+- **Cambiar la contraseña** con la sesión abierta.
+- **Eliminar la cuenta**: borra o hace anónimos los datos personales y las fotos de los documentos; los pedidos quedan, sin los datos, para el historial de los negocios. También en la web: `/eliminar-cuenta` (Google Play lo pide).
+- **Política de privacidad** en `/privacidad` (y `GET /api/privacidad` para la app).
+
+**Servidor**
+- La dirección `https://mdrmarket.sistemasunifranz.site` tiene su túnel dentro del `docker-compose.yml` (servicio `tunel-definitivo`), así vuelve solo si el servidor se reinicia.
+- La app de Android ya no permite conexiones sin cifrar (`http://`) en la versión final; solo al probar con `flutter run`.
+- **Pruebas automáticas en GitHub** en cada Pull Request (ver [7. Correr las pruebas](#7-correr-las-pruebas)).
+
 **Pedidos**
 - **Regla de pedidos:** la tienda solo puede **aceptar o rechazar** un pedido
   nuevo (con un motivo rápido como "Sin stock"). Una vez aceptado, ya no lo
@@ -359,6 +370,8 @@ Los cambios de estructura de la base llegan como archivos nuevos en
   & "C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe" --user=root --host=127.0.0.1 --default-character-set=utf8mb4 mdrmarket_new -e "source cambios/2026-11-16_plazos_de_pedidos.sql"
   ```
 
+> El archivo `2026-11-16_plazos_de_pedidos.sql` todavía no está publicado en el repo de la base: pídeselo a Daner o a Raschif.
+
 Usa siempre `-e "source ..."` y no el símbolo `<`: el `<` no funciona en
 PowerShell. Pon siempre `--default-character-set=utf8mb4`, porque sin eso los
 acentos quedan mal.
@@ -485,6 +498,12 @@ Las pruebas de la app no usan internet ni la API: trabajan con datos falsos.
 
 Antes de subir algo, **las dos suites tienen que pasar completas** y
 `flutter analyze` no debe dar avisos.
+
+### Pruebas automáticas en GitHub
+
+Cada vez que se abre un pull request hacia `servidor-universidad` o `main`, o se hace push a `servidor-universidad`, GitHub Actions corre las pruebas solo (archivo `.github/workflows/pruebas.yml`). Para la API levanta un MySQL temporal, crea la base `mdrmarket_prueba` con el script maestro del repositorio de la base de datos y ejecuta `php artisan test`. Para la app revisa el código con `flutter analyze` y corre `flutter test`; las pruebas `*_en_vivo` se saltan porque necesitan la API encendida. Si cambia la base de datos, hay que publicar el cambio en el repo de la base. Para probar con otra rama de ese repo se define la variable `RAMA_BASE_DE_DATOS` en Settings → Secrets and variables → Actions → Variables.
+
+> ⚠️ Hoy el script maestro del repo de la base no tiene los cambios de la base del 16-nov-2026 en adelante (columnas `pedido.paga_con`, `pedido_item.precio_original`, `pedido_item.alistado`, `repartidor.meta_diaria`, `resena.etiquetas` y el SOAT para motos). Hasta que se publiquen, unas 20 pruebas de la API fallan con una base nueva.
 
 ---
 
