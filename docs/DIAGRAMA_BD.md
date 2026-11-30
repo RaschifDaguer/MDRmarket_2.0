@@ -5,7 +5,7 @@ relacionan. GitHub dibuja estos diagramas automáticamente.
 
 - Solo se muestran los **campos más importantes** de cada tabla.
 - La definición completa (todas las columnas, tipos y comentarios) está en el
-  script [`mdrmarketnewdatabase.sql`](https://github.com/RaschifDaguer/MDRmarket_2.0_docker/blob/main/mdrmarketnewdatabase.sql).
+  script [`mdrmarketnewdatabase.sql`](../base_de_datos/mdrmarketnewdatabase.sql).
 - Explicación de cada tabla, vista y trigger: [BASE_DE_DATOS.md](BASE_DE_DATOS.md).
 - Qué datos recibe la app en cada pantalla: [API_FRONTEND.md](API_FRONTEND.md).
 

@@ -8,7 +8,7 @@ y **repartidor** (lleva los pedidos).
 |---|---|---|
 | API y panel de administrador (`/admin`) | `api/` de este repo | Laravel 12 + Filament 5 (PHP 8.3) |
 | App (web, Android) | `app/` de este repo | Flutter 3.44 (Dart 3.12) |
-| Base de datos | repo [MDRmarket_2.0_docker](https://github.com/RaschifDaguer/MDRmarket_2.0_docker) | MySQL 8.4 |
+| Base de datos (script y cambios) | `base_de_datos/` de este repo | MySQL 8.4 |
 | Servidor de la universidad | `servidor/` de este repo | Docker Compose |
 
 Esta guía es para alguien que recién empieza: síguela en orden.
@@ -127,13 +127,19 @@ flutter --version   (debe decir Flutter 3.44 y Dart 3.12)
 
 ## 2. Bajar el proyecto
 
-Los dos repos van uno al lado del otro, dentro de `C:\proyecto`:
+Todo está en este repo, dentro de `C:\proyecto`:
 
 ```
 C:\proyecto\
-├── MDRmarket_2.0\          ← API, app y servidor (este repo)
-└── MDRmarket_2.0_docker\   ← base de datos (script y cambios)
+└── MDRmarket_2.0\
+    ├── api\            ← API y panel
+    ├── app\            ← app (Flutter)
+    ├── base_de_datos\  ← script de la base y sus cambios
+    └── servidor\       ← servidor de la universidad
 ```
+
+La base antes estaba en el repo aparte `MDRmarket_2.0_docker` (se usaba con
+Aiven); desde el 30-nov-2026 está aquí y ese repo ya no hace falta.
 
 En la terminal de Laragon (o en Git Bash):
 
@@ -141,7 +147,6 @@ En la terminal de Laragon (o en Git Bash):
 mkdir C:\proyecto
 cd C:\proyecto
 git clone https://github.com/RaschifDaguer/MDRmarket_2.0.git
-git clone https://github.com/RaschifDaguer/MDRmarket_2.0_docker.git
 cd MDRmarket_2.0
 git checkout servidor-universidad
 ```
@@ -162,7 +167,7 @@ Es la forma recomendada para programar. Al final tendrás la API en
 2. En la terminal de Laragon:
 
    ```
-   cd C:\proyecto\MDRmarket_2.0_docker
+   cd C:\proyecto\MDRmarket_2.0\base_de_datos
    mysql -u root --default-character-set=utf8mb4 -e "source mdrmarketnewdatabase.sql"
    ```
 
@@ -280,7 +285,7 @@ arma la imagen de la API y enciende todo. **Ese `.env` no se sube a GitHub.**
 La primera vez la base está vacía. Cárgala con el script maestro:
 
 ```bash
-./importar_base.sh ../../MDRmarket_2.0_docker/mdrmarketnewdatabase.sql
+./importar_base.sh ../base_de_datos/mdrmarketnewdatabase.sql
 ```
 
 Listo:
@@ -308,9 +313,6 @@ Para darte el permiso de administrador:
 | Reconstruir después de cambiar código de la API | `docker compose up -d --build` |
 | Borrar todo, también la base (cuidado) | `docker compose down -v` |
 
-> Si solo quieres la **base** en Docker, el repo `MDRmarket_2.0_docker` tiene
-> su propio `docker-compose.yml` (ver su README).
-
 ---
 
 ## 5. Actualizar tu copia después de un git pull
@@ -327,15 +329,12 @@ composer install
 php artisan optimize:clear
 cd ..\app
 flutter pub get
-
-cd C:\proyecto\MDRmarket_2.0_docker
-git pull
 ```
 
 ### 5.2 Aplicar los cambios de la base
 
 Los cambios de estructura de la base llegan como archivos nuevos en
-`MDRmarket_2.0_docker/cambios/`, con la fecha en el nombre. Hay que aplicarlos
+`base_de_datos/cambios/`, con la fecha en el nombre. Hay que aplicarlos
 **a tu base** en orden, del más viejo al más nuevo. **No vuelvas a importar
 `mdrmarketnewdatabase.sql`**: borra tus datos.
 
@@ -344,7 +343,7 @@ Los cambios de estructura de la base llegan como archivos nuevos en
 - **Terminal de Laragon:**
 
   ```
-  cd C:\proyecto\MDRmarket_2.0_docker
+  cd C:\proyecto\MDRmarket_2.0\base_de_datos
   mysql -u root --default-character-set=utf8mb4 mdrmarket_new -e "source ver_cambios_aplicados.sql"
   ```
 
@@ -352,7 +351,7 @@ Los cambios de estructura de la base llegan como archivos nuevos en
   completa; cambia la carpeta `mysql-8.4.3-winx64` si tu versión es otra):
 
   ```powershell
-  cd C:\proyecto\MDRmarket_2.0_docker
+  cd C:\proyecto\MDRmarket_2.0\base_de_datos
   & "C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe" --user=root --host=127.0.0.1 --default-character-set=utf8mb4 mdrmarket_new -e "source ver_cambios_aplicados.sql"
   ```
 
@@ -370,22 +369,21 @@ Los cambios de estructura de la base llegan como archivos nuevos en
   & "C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe" --user=root --host=127.0.0.1 --default-character-set=utf8mb4 mdrmarket_new -e "source cambios/2026-11-16_plazos_de_pedidos.sql"
   ```
 
-> `2026-11-16_plazos_de_pedidos.sql` y `2026-11-30_vencimientos_y_bitacora.sql` llegan con el PR
-> RaschifDaguer/MDRmarket_2.0_docker#1. Mientras no se una, están en la rama `vencimientos-edad-bitacora`
-> de la copia https://github.com/Davocad0/MDRmarket_2.0_docker. En el **servidor** el del 16-nov ya está
-> aplicado: ahí no se vuelve a aplicar.
+En [base_de_datos/cambios/README.md](base_de_datos/cambios/README.md) está la
+lista de cuáles ya están aplicados en el servidor.
 
 Usa siempre `-e "source ..."` y no el símbolo `<`: el `<` no funciona en
 PowerShell. Pon siempre `--default-character-set=utf8mb4`, porque sin eso los
 acentos quedan mal.
 
-Los archivos de `cambios/` se pueden aplicar dos veces sin problema: si no
-estás seguro, aplícalos todos en orden.
+Cada archivo de `cambios/` se aplica **una sola vez**: si lo vuelves a aplicar,
+MySQL avisa que la columna o la tabla ya existe. Por eso conviene mirar primero
+cuáles faltan (paso 1).
 
 **Con la Opción 2 (Docker)**, desde `MDRmarket_2.0/servidor` en Git Bash:
 
 ```bash
-docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot --default-character-set=utf8mb4 mdrmarket_new' < ../../MDRmarket_2.0_docker/cambios/ARCHIVO.sql
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot --default-character-set=utf8mb4 mdrmarket_new' < ../base_de_datos/cambios/ARCHIVO.sql
 ```
 
 Después vuelve a correr la consulta del paso 1: todo debe salir en `1`.
@@ -474,7 +472,7 @@ prueba deshace lo que hizo al terminar, así que tu base `mdrmarket_new` no se t
 **Crear la base de pruebas (una vez)**, en Git Bash:
 
 ```bash
-cd /c/proyecto/MDRmarket_2.0_docker
+cd /c/proyecto/MDRmarket_2.0/base_de_datos
 sed 's/mdrmarket_new/mdrmarket_prueba/g' mdrmarketnewdatabase.sql > /tmp/prueba.sql
 mysql -u root --default-character-set=utf8mb4 < /tmp/prueba.sql
 ```
@@ -504,11 +502,7 @@ Antes de subir algo, **las dos suites tienen que pasar completas** y
 
 ### Pruebas automáticas en GitHub
 
-Cada vez que se abre un pull request hacia `servidor-universidad` o `main`, o se hace push a `servidor-universidad`, GitHub Actions corre las pruebas solo (archivo `.github/workflows/pruebas.yml`). Para la API levanta un MySQL temporal, crea la base `mdrmarket_prueba` con el script maestro del repositorio de la base de datos y ejecuta `php artisan test`. Para la app revisa el código con `flutter analyze` y corre `flutter test`; las pruebas `*_en_vivo` se saltan porque necesitan la API encendida. Si cambia la base de datos, hay que publicar el cambio en el repo de la base. Para probar con otra rama de ese repo se define la variable `RAMA_BASE_DE_DATOS` en Settings → Secrets and variables → Actions → Variables.
-
-> ⚠️ La rama `main` del repo de la base todavía no tiene los cambios del 16-nov, 18-nov y 30-nov
-> (vienen en RaschifDaguer/MDRmarket_2.0_docker#1). Hasta unirlos a `main`, o hasta definir
-> `RAMA_BASE_DE_DATOS`, las pruebas de la API en GitHub fallan. Con el script de ese PR pasan todas.
+Cada vez que se abre un pull request hacia `servidor-universidad` o `main`, o se hace push a `servidor-universidad`, GitHub Actions corre las pruebas solo (archivo `.github/workflows/pruebas.yml`). Para la API levanta un MySQL temporal, crea la base `mdrmarket_prueba` con `base_de_datos/mdrmarketnewdatabase.sql` (el de ese mismo commit) y ejecuta `php artisan test`. Para la app revisa el código con `flutter analyze` y corre `flutter test`; las pruebas `*_en_vivo` se saltan porque necesitan la API encendida. Si un cambio necesita algo nuevo en la base, va en el mismo PR (en `base_de_datos/`), así las pruebas ya lo usan.
 
 ---
 
@@ -518,10 +512,12 @@ Cada vez que se abre un pull request hacia `servidor-universidad` o `main`, o se
    `git checkout servidor-universidad`, `git pull`, `git checkout -b mi-tarea`.
 2. Al terminar, sube tu rama (`git push -u origin mi-tarea`) y abre un **Pull
    Request hacia `servidor-universidad`**. No subas directo a esa rama.
-3. **Cambios en la base:** un archivo nuevo en `MDRmarket_2.0_docker/cambios/`.
-   Se refleja también en `mdrmarketnewdatabase.sql` y se prueba en tu base local
-   antes de aplicarlo en el servidor. Cómo escribirlos:
-   [cambios/README.md](https://github.com/RaschifDaguer/MDRmarket_2.0_docker/blob/main/cambios/README.md).
+3. **Cambios en la base:** un archivo nuevo en `base_de_datos/cambios/`, en el
+   mismo PR que el código que lo usa. Se refleja también en
+   `base_de_datos/mdrmarketnewdatabase.sql`, se agrega su fila en
+   `base_de_datos/ver_cambios_aplicados.sql` y se prueba en tu base local antes
+   de aplicarlo en el servidor. Cómo escribirlos:
+   [base_de_datos/cambios/README.md](base_de_datos/cambios/README.md).
 4. **Formato:** en la app, `dart format -l 120` solo sobre los archivos que
    cambiaste. En la API, `vendor/bin/pint` sobre los archivos que cambiaste.
 5. **Nunca subas secretos** (el repo es público):

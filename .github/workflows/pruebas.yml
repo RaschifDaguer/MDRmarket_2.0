@@ -40,35 +40,27 @@ jobs:
       - name: Bajar este repositorio
         uses: actions/checkout@v4
 
-      # La base de datos no sale de migraciones de Laravel: viene del script
-      # maestro del repo de la base. La rama se cambia con la variable
-      # RAMA_BASE_DE_DATOS (Settings > Secrets and variables > Actions > Variables).
-      # Si está vacía, usa main.
-      - name: Bajar el repositorio de la base de datos
-        uses: actions/checkout@v4
-        with:
-          repository: RaschifDaguer/MDRmarket_2.0_docker
-          ref: ${{ vars.RAMA_BASE_DE_DATOS || 'main' }}
-          path: base-de-datos
-
       # El script tiene triggers y funciones; MySQL lo pide para importarlos
       # (el servicio no acepta banderas de línea de comandos).
       - name: Permitir funciones y triggers en MySQL
         run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e "SET GLOBAL log_bin_trust_function_creators = 1;"
 
-      # El script crea mdrmarket_new; para las pruebas la llamamos mdrmarket_prueba.
-      # El script maestro ya trae todos los cambios: no se aplica cambios/.
+      # La base no sale de migraciones de Laravel: viene del script maestro de
+      # base_de_datos/ (el de este mismo commit). El script crea mdrmarket_new;
+      # para las pruebas la llamamos mdrmarket_prueba. Ya trae todos los
+      # cambios: no se aplica base_de_datos/cambios/.
       - name: Crear la base mdrmarket_prueba
         run: |
-          test -f base-de-datos/mdrmarketnewdatabase.sql || { echo "No existe mdrmarketnewdatabase.sql en la rama '${{ vars.RAMA_BASE_DE_DATOS || 'main' }}' del repo de la base"; exit 1; }
-          sed 's/mdrmarket_new/mdrmarket_prueba/g' base-de-datos/mdrmarketnewdatabase.sql \
+          sed 's/mdrmarket_new/mdrmarket_prueba/g' base_de_datos/mdrmarketnewdatabase.sql \
             | mysql -h 127.0.0.1 -P 3306 -uroot -proot --default-character-set=utf8mb4
 
+      # Sin imagick, igual que la imagen del servidor (api/Dockerfile): con
+      # imagick el QR de la verificación en dos pasos sale en PNG y no en SVG.
       - name: Preparar PHP 8.3
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: pdo_mysql, intl, zip, gd, bcmath, mbstring, fileinfo, sodium
+          extensions: pdo_mysql, intl, zip, gd, bcmath, mbstring, fileinfo, sodium, :imagick
           coverage: none
 
       - name: Buscar la caché de Composer
