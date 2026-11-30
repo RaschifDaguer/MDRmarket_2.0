@@ -73,6 +73,16 @@ services:
       PRIVADO_DISK: local
       # Detrás del túnel de Cloudflare la IP real llega en CF-Connecting-IP.
       IP_CABECERA: CF-Connecting-IP
+      # Correo (recuperar contraseña). Sin datos en .env queda en "log": no se
+      # envía nada, solo se anota. Ver "Correo" en servidor/README.md.
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_SCHEME: ${MAIL_SCHEME:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@mdrmarket.sistemasunifranz.site}
+      MAIL_FROM_NAME: MDR Market
       MULTIMEDIA_MAX_MB: ${MULTIMEDIA_MAX_MB:-90}
       MULTIMEDIA_CUOTA_MB: ${MULTIMEDIA_CUOTA_MB:-300}
       MULTIMEDIA_RESERVA_MB: ${MULTIMEDIA_RESERVA_MB:-3072}
@@ -99,6 +109,24 @@ services:
       - ./respaldo.sh:/respaldo.sh:ro
       - ./respaldos:/respaldos
     mem_limit: 256m
+    logging: *registro
+
+  # Dirección pública DEFINITIVA (https://mdrmarket.sistemasunifranz.site).
+  # En Cloudflare, el destino del túnel es HTTP → api:8080 (este servicio está
+  # en la misma red que la API). El token lo da quien administra
+  # sistemasunifranz.site y va SOLO en servidor/.env, nunca en git:
+  #   CF_TUNNEL_TOKEN=...
+  #   COMPOSE_PROFILES=definitivo     (así cualquier "docker compose up" lo incluye)
+  # Con restart: unless-stopped vuelve solo si el servidor se reinicia.
+  tunel-definitivo:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: [definitivo]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:-}
+    depends_on: [api]
+    mem_limit: 128m
     logging: *registro
 
   # Dirección pública TEMPORAL (https://algo-al-azar.trycloudflare.com) mientras

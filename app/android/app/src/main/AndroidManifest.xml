@@ -13,13 +13,12 @@
     <!-- Para que se vea la notificación del reparto (Android 13 en adelante). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- usesCleartextTraffic: permite hablar con la API local por http://
-         mientras desarrollamos. Quitarlo cuando la API esté en https. -->
+    <!-- La versión final solo habla por https (la API del servidor). El permiso
+         para http:// (API en tu PC) está solo en src/debug/AndroidManifest.xml. -->
     <application
         android:label="MDR Market"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"
