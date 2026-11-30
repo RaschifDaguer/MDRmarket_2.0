@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Repartidor;
 use App\Http\Controllers\Api\RepartidorController;
 use App\Http\Controllers\Api\ReporteProblemaController;
 use App\Http\Controllers\Api\ResenaController;
+use App\Support\Privacidad;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -62,8 +63,9 @@ Route::prefix('auth')->group(function () {
     Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 });
 
-// ---------- Públicas: términos y catálogo ----------
+// ---------- Públicas: términos, privacidad y catálogo ----------
 Route::get('terminos', [AuthController::class, 'terminos']);
+Route::get('privacidad', fn () => response()->json(Privacidad::datos()));
 Route::get('categorias', [CatalogoController::class, 'categorias']);
 Route::get('productos', [CatalogoController::class, 'productos']);
 Route::get('productos/{id}', [CatalogoController::class, 'producto'])->whereNumber('id');
