@@ -414,9 +414,14 @@ class PedidosFalso extends PedidosRepository {
   List<Seguimiento> seguimientos = const [];
   int consultasSeguimiento = 0;
 
+  /// Si es true, el rastreo falla como sin internet (el cliente se quedó sin señal).
+  bool seguimientoSinInternet = false;
+
   @override
-  Future<Seguimiento> seguimiento(int id) async =>
-      seguimientos[math.min(consultasSeguimiento++, seguimientos.length - 1)];
+  Future<Seguimiento> seguimiento(int id) async {
+    if (seguimientoSinInternet) throw ApiException('Sin conexión a internet.');
+    return seguimientos[math.min(consultasSeguimiento++, seguimientos.length - 1)];
+  }
 
   /// Calificaciones al repartidor que se enviaron.
   final calificacionesRepartidor = <({int repartidorId, int estrellas, List<String> etiquetas})>[];
@@ -835,8 +840,14 @@ class RepartidorFalso extends RepartidorRepository {
   /// Posiciones que mandó (rastreo).
   final ubicacionesEnviadas = <Coordenada>[];
 
+  /// Si es true, mandar la ubicación falla como sin internet.
+  bool sinInternet = false;
+
   @override
-  Future<void> enviarUbicacion(Coordenada punto) async => ubicacionesEnviadas.add(punto);
+  Future<void> enviarUbicacion(Coordenada punto) async {
+    if (sinInternet) throw ApiException('Sin conexión a internet.');
+    ubicacionesEnviadas.add(punto);
+  }
 }
 
 /// Ganancias de prueba: hoy Bs 12 (2 entregas), meta Bs 150; la semana Bs 61 con el sábado como mejor día.
@@ -988,20 +999,26 @@ Ruta rutaEnL(List<Coordenada> puntos) {
   for (var t = 0; t < puntos.length - 1; t++) {
     final a = puntos[t], b = puntos[t + 1];
     final codo = Coordenada(a.latitud, b.longitud);
-    pasos.add(PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Sal por Calle Ingavi', tipo: 'depart', punto: a, indice: linea.length - 1, tramo: t),
+    );
     linea.add(codo);
-    pasos.add(PasoRuta(
-      instruccion: 'Gira a la derecha hacia Av. Busch',
-      tipo: 'turn',
-      modificador: 'right',
-      calle: 'Av. Busch',
-      punto: codo,
-      indice: linea.length - 1,
-      tramo: t,
-    ));
+    pasos.add(
+      PasoRuta(
+        instruccion: 'Gira a la derecha hacia Av. Busch',
+        tipo: 'turn',
+        modificador: 'right',
+        calle: 'Av. Busch',
+        punto: codo,
+        indice: linea.length - 1,
+        tramo: t,
+      ),
+    );
     linea.add(b);
     fines.add(linea.length - 1);
-    pasos.add(PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t));
+    pasos.add(
+      PasoRuta(instruccion: 'Llegaste a tu destino', tipo: 'arrive', punto: b, indice: linea.length - 1, tramo: t),
+    );
   }
   final recta = Ruta.recta(linea);
   return Ruta(
