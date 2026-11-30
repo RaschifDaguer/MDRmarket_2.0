@@ -22,6 +22,8 @@ class CodigoRecuperacion extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'correos.recuperar');
+        // Con versión en texto además del HTML: los correos solo en HTML caen
+        // más seguido en spam.
+        return new Content(view: 'correos.recuperar', text: 'correos.recuperar_texto');
     }
 }

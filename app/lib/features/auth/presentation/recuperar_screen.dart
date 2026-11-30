@@ -211,7 +211,8 @@ class _RecuperarScreenState extends ConsumerState<RecuperarScreen> {
             ),
             child: Text(
               'Si el correo ${_email.text.trim()} está registrado, te enviamos un código de 6 dígitos. '
-              'Escríbelo aquí abajo junto con tu contraseña nueva.',
+              'Escríbelo aquí abajo junto con tu contraseña nueva. Si no lo ves en unos minutos, '
+              'revisa la carpeta de spam o correo no deseado.',
               style: TextStyle(color: c.onSecondaryContainer),
             ),
           ),
