@@ -1,7 +1,7 @@
 # MDR Market 2.0 — API (Laravel 12)
 
 API REST que usa la app Flutter. Se conecta a la base `mdrmarket_new`
-([repo Docker](https://github.com/RaschifDaguer/MDRmarket_2.0_docker)).
+(script en [`base_de_datos/`](../base_de_datos/)).
 
 ## Ejecutar en la PC
 
@@ -113,7 +113,7 @@ sed 's/mdrmarket_new/mdrmarket_prueba/g' mdrmarketnewdatabase.sql > prueba.sql
 mysql -uroot < prueba.sql
 ```
 
-(el script está en el [repo Docker](https://github.com/RaschifDaguer/MDRmarket_2.0_docker)).
+(el script está en [`base_de_datos/`](../base_de_datos/)).
 Si cambias el script maestro, vuelve a crearla.
 
 **Contraseña:** mínimo 8 caracteres, con mayúscula, minúscula y número, y debe

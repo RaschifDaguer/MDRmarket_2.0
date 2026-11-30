@@ -139,7 +139,7 @@ delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo
 - [ ] Limitar CORS al dominio real cuando exista versión web publicada.
 - [x] Quitar `android:usesCleartextTraffic="true"` del `AndroidManifest.xml` cuando la app use solo HTTPS. — ahora solo en el manifest de debug
 - [ ] Cambiar `APP_KEY` del servidor si alguna vez se expone (cierra todas las sesiones).
-- [x] Publicar en el repo de la base los cambios del 16-nov-2026 (paga_con, precio_original, alistado, meta_diaria, etiquetas y SOAT para motos): reconstruidos desde la base del servidor el 30-nov, en RaschifDaguer/MDRmarket_2.0_docker#1 (falta unirlo y llevarlo a `main`).
+- [x] Publicar en el repo de la base los cambios del 16-nov-2026 (paga_con, precio_original, alistado, meta_diaria, etiquetas y SOAT para motos): reconstruidos desde la base del servidor el 30-nov, y desde ese día en `base_de_datos/` de este repo (el repo aparte de la base ya no se usa).
 - [ ] Respaldo semanal fuera del servidor de la base y de los archivos (ver servidor/README.md).
 - [ ] Fecha de vencimiento de licencias, SOAT y permisos, con aviso antes de que venzan.
 - [ ] Pedir la fecha de nacimiento y exigir 18 años para ser repartidor o comerciante.

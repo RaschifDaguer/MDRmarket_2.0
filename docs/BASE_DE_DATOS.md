@@ -2,11 +2,11 @@
 
 MySQL 8.4 · base **`mdrmarket_new`** · todo guardado en **UTC**.
 
-- **Script maestro:** `mdrmarketnewdatabase.sql` en el repo
-  [MDRmarket_2.0_docker](https://github.com/RaschifDaguer/MDRmarket_2.0_docker).
+- **Script maestro:** [`base_de_datos/mdrmarketnewdatabase.sql`](../base_de_datos/mdrmarketnewdatabase.sql)
+  (los cambios, en [`base_de_datos/cambios/`](../base_de_datos/cambios/)).
   Crea todo desde cero: tablas, vistas, funciones, procedimientos, triggers,
   evento y datos iniciales.
-- **Producción:** Aiven for MySQL (plan Free), servicio `mdrmarket-db`.
+- **Producción:** el servidor de la universidad, con Docker (ver [servidor/README.md](../servidor/README.md)). Antes estaba en Aiven.
 - **Local:** Laragon (importar el script en phpMyAdmin) o Docker (`docker compose up`).
 
 > La estructura la define **el script**, no las migraciones de Laravel
