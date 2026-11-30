@@ -12,7 +12,7 @@ trabajo que falta es **API (Laravel) + pantallas (Flutter)**.
 | 1 | Base de datos | 40 tablas, 6 vistas, 15 triggers, 10 funciones y procedimientos, evento de limpieza; subcategorías |
 | 2 | API base | Registro, login, logout, `GET /me`, `PUT /me/vista`; errores en JSON y español |
 | 3 | App base | Arranque, login, registro (2 contraseñas + requisitos en vivo), inicio por vista y cambio de vista |
-| — | Publicación | API en Railway (despliegue automático) + base en Aiven |
+| — | Publicación | Servidor de la universidad con Docker Compose (base, API, panel y app web) y Cloudflare Tunnel en https://mdrmarket.sistemasunifranz.site; respaldo diario de la base |
 | 4a | Registrar mi negocio | Rubro, mapa de Google + GPS, foto, NIT opcional, carnet y selfie (solo si faltan); queda "en revisión" |
 | 5 | Catálogo | Buscador, categorías, ofertas, orden, detalle de producto (fotos, reseñas) y página de cada tienda (horario, productos, reseñas) |
 | 6 | Carrito y pedido | Carrito de un negocio con notas, direcciones guardadas (mapa/GPS), costo de envío por km, efectivo/QR/transferencia, pedido con **PIN de entrega**, cancelar mientras está pendiente, seguimiento del estado |
@@ -26,9 +26,7 @@ trabajo que falta es **API (Laravel) + pantallas (Flutter)**.
 cuando está "listo", lo recoge y lo entrega con el PIN. El local no tiene
 delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo.
 
-**Pruebas:** 70 de la API (`php artisan test`, base `mdrmarket_prueba`), incluidas
-pruebas de ataque (`SeguridadTest`), y 113 de la app con datos falsos, más
-recorridos en vivo contra la API local.
+**Pruebas:** 162 de la API (`php artisan test`, base `mdrmarket_prueba`, 30-nov-2026), incluidas pruebas de ataque (`SeguridadTest`), más las nuevas de cuenta y privacidad, y las de la app con datos falsos (`flutter test`).
 
 ---
 
@@ -105,7 +103,9 @@ recorridos en vivo contra la API local.
      cliente **no** puede ver ese pedido.
   4. **Real:** dos celulares, uno como repartidor caminando una cuadra.
 
-### Módulo 10b — Reportes, sanciones y reseña del repartidor ⏳
+### Módulo 10b — Reportes, sanciones y reseña del repartidor ✅ *casi hecho*
+- **Hecho:** reportar un problema con un pedido (el admin lo ve y responde en Operación → Reportes) y calificar al repartidor con estrellas y etiquetas.
+- **Falta:** aplicar y levantar sanciones desde el panel (la base ya las hace cumplir, pero hoy solo se crean a mano).
 - **App:** botón "Reportar" (producto, negocio, repartidor) con motivos; calificar
   al repartidor después de recibir.
 - **API:** `GET /api/motivos-reporte`, `POST /api/reportes`; habilitar `tipo: repartidor` en `PUT /api/resenas`.
@@ -113,11 +113,9 @@ recorridos en vivo contra la API local.
 - **Base:** todos los controles ya están en triggers.
 
 ### Módulo 13 — Cierre ⏳
-- **Avisos en la app:** la tabla `notificacion` ya se llena (pedido nuevo,
-  aceptado, en camino, negocio aprobado, documento rechazado…). Falta la
-  pantalla de avisos y `GET /api/notificaciones`.
-- **Recuperar contraseña** por correo (tabla `password_reset_tokens` ya existe;
-  falta proveedor de correo: Mailpit en local, Resend o Brevo gratis en producción).
+- **Hecho:** pantalla de avisos en la app (`GET /api/notificaciones`).
+- **Hecho:** recuperar contraseña con un código por correo, cambiar contraseña y eliminar la cuenta (también en `/eliminar-cuenta`). Falta configurar la cuenta de correo en el servidor.
+- **Hecho:** política de privacidad en `/privacidad`.
 - **Notificaciones push** (nuevo pedido, pedido en camino…). Requieren Firebase
   Cloud Messaging; mientras tanto, la app consulta cada 20 s.
 - **Publicación:** APK firmado (`flutter build apk --release`), Google Play
@@ -128,11 +126,7 @@ recorridos en vivo contra la API local.
 ## Pendientes técnicos
 
 - [x] Almacenamiento de imágenes: **disco local por ahora** (`MEDIA_DISK=public`).
-- [x] **Fotos que no se borren en Railway:** Volume montado en
-  `/var/www/html/storage/app` desde el 29-oct-2026 (ver
-  [api/README.md](../api/README.md#fotos-que-no-se-borren-volume-de-railway)).
-  `GET /api` debe decir `"fotos": "disco permanente"`.
-  Más adelante, opcional: fotos públicas en Cloudinary (`MEDIA_DISK`).
+- [x] Fotos que no se borren: volumen `mdrmarket_archivos` en el servidor de la universidad.
 - [x] Quitar el permiso de administrador a la cuenta de prueba `test@example.com` (29-oct-2026).
 - [x] PHP 8.3.36 en el servidor (corrige "PHP2Shell") y contraseña de Aiven cambiada (28-oct-2026).
 - [x] Clave de Google Maps en la app: archivo local `app/dart_defines.local.json` (no se sube).
@@ -140,9 +134,14 @@ recorridos en vivo contra la API local.
 - [x] Configurar la clave de Google Maps para Android (12-nov: AndroidManifest + build.gradle.kts, ver app/README.md). iOS pendiente.
 - [ ] Distancia real por calles con Google Directions (hoy: línea recta × `factor_ruta`).
 - [x] Pruebas automáticas de la API (`php artisan test`) por cada módulo.
-- [ ] Integración continua en GitHub Actions: `flutter analyze` + `flutter test` + pruebas de la API en cada PR.
-- [ ] Carrito guardado en el teléfono (hoy se pierde al cerrar la app).
+- [x] Integración continua en GitHub Actions: `flutter analyze` + `flutter test` + pruebas de la API en cada PR. — `.github/workflows/pruebas.yml`
+- [x] Carrito guardado en el teléfono (se guarda por usuario 7 días y se actualiza con el catálogo al abrir la app).
 - [ ] Limitar CORS al dominio real cuando exista versión web publicada.
-- [ ] Quitar `android:usesCleartextTraffic="true"` del `AndroidManifest.xml` cuando la app use solo HTTPS.
-- [ ] Cambiar `APP_KEY` de Railway si alguna vez se expone (cierra todas las sesiones).
-- [ ] Si el proyecto crece: plan pago en Railway/Aiven para que no se duerman.
+- [x] Quitar `android:usesCleartextTraffic="true"` del `AndroidManifest.xml` cuando la app use solo HTTPS. — ahora solo en el manifest de debug
+- [ ] Cambiar `APP_KEY` del servidor si alguna vez se expone (cierra todas las sesiones).
+- [x] Publicar en el repo de la base los cambios del 16-nov-2026 (paga_con, precio_original, alistado, meta_diaria, etiquetas y SOAT para motos): reconstruidos desde la base del servidor el 30-nov, en RaschifDaguer/MDRmarket_2.0_docker#1 (falta unirlo y llevarlo a `main`).
+- [ ] Respaldo semanal fuera del servidor de la base y de los archivos (ver servidor/README.md).
+- [ ] Fecha de vencimiento de licencias, SOAT y permisos, con aviso antes de que venzan.
+- [ ] Pedir la fecha de nacimiento y exigir 18 años para ser repartidor o comerciante.
+- [ ] Registrar qué administrador aprobó cada negocio y repartidor, y quién dio permisos de administrador.
+- [ ] Apagar Railway y Aiven (o borrar sus datos) si siguen activos.
