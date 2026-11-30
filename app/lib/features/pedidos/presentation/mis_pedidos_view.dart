@@ -200,16 +200,27 @@ class _Pasos extends StatelessWidget {
         const SizedBox(height: 4),
         Row(
           children: [
-            for (final (i, nombre) in _nombres.indexed)
+            for (final (i, nombre) in _nombres.indexed) ...[
+              if (i > 0) const SizedBox(width: 4),
+              // Cada etapa en una sola línea: en un celular angosto se achica un
+              // poco en vez de partir la palabra ("Entrega/do").
               Expanded(
-                child: Text(
-                  nombre,
-                  style: textos.labelSmall?.copyWith(
-                    color: i < _hechos ? c.primary : c.onSurfaceVariant,
-                    fontWeight: i < _hechos ? FontWeight.w700 : FontWeight.w400,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    nombre,
+                    key: Key('paso-$i'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: textos.labelSmall?.copyWith(
+                      color: i < _hechos ? c.primary : c.onSurfaceVariant,
+                      fontWeight: i < _hechos ? FontWeight.w700 : FontWeight.w400,
+                    ),
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ],
