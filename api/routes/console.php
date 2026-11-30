@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Usuario;
+use App\Support\Bitacora;
 use App\Support\VencimientoPedidos;
 use App\Support\Vencimientos;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 // Pedidos que nadie atendió a tiempo: rechaza los nuevos que la tienda no
@@ -57,7 +59,16 @@ Artisan::command('mdr:admin {email} {--quitar : Quita el permiso en vez de darlo
         return 1;
     }
 
-    $usuario->forceFill(['es_admin' => ! $this->option('quitar')])->save();
+    DB::transaction(function () use ($usuario) {
+        $usuario->forceFill(['es_admin' => ! $this->option('quitar')])->save();
+        // Queda en la bitácora sin administrador ("Tarea automática"): se hizo desde la consola del servidor.
+        Bitacora::anotar(
+            $usuario->es_admin ? 'admin_otorgado' : 'admin_quitado',
+            'usuario',
+            $usuario->id,
+            "{$usuario->nombre_completo} ({$usuario->email}). Desde la consola (mdr:admin)",
+        );
+    });
     $this->info($usuario->es_admin
         ? "{$usuario->nombre_completo} ya es administrador. Entra en /admin con su correo y contraseña."
         : "{$usuario->nombre_completo} ya no es administrador.");

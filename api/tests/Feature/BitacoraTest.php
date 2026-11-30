@@ -48,6 +48,20 @@ class BitacoraTest extends TestCase
         $this->assertNotNull($linea->created_at);
     }
 
+    public function test_dar_y_quitar_admin_desde_la_consola_queda_en_la_bitacora(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        $this->artisan('mdr:admin', ['email' => $usuario->email])->assertSuccessful();
+        $this->artisan('mdr:admin', ['email' => $usuario->email, '--quitar' => true])->assertSuccessful();
+
+        $lineas = BitacoraAdmin::where('entidad', 'usuario')->where('entidad_id', $usuario->id)->orderBy('id')->get();
+        $this->assertSame(['admin_otorgado', 'admin_quitado'], $lineas->pluck('accion')->all());
+        // Sin sesión en la consola: queda como "Tarea automática".
+        $this->assertNull($lineas->first()->admin_id);
+        $this->assertStringContainsString('mdr:admin', $lineas->first()->detalle);
+    }
+
     public function test_rechazar_un_documento_anota_el_motivo(): void
     {
         $admin = $this->crearUsuario(admin: true);
@@ -284,7 +298,8 @@ class BitacoraTest extends TestCase
         $menor = $this->crearNegocio(
             dueno: $this->crearUsuario(['fecha_nacimiento' => now()->subYears(16)->toDateString()]),
             estado: 'pendiente');
-        $sinFecha = $this->crearNegocio(estado: 'pendiente');
+        // crearUsuario() pone una fecha por defecto: aquí se quita a propósito.
+        $sinFecha = $this->crearNegocio(dueno: $this->crearUsuario(['fecha_nacimiento' => null]), estado: 'pendiente');
         $adulto = $this->crearNegocio(
             dueno: $this->crearUsuario(['fecha_nacimiento' => now()->subYears(30)->subDay()->toDateString()]),
             estado: 'pendiente');
@@ -304,6 +319,8 @@ class BitacoraTest extends TestCase
     {
         $this->actingAs($this->crearUsuario(admin: true));
         $usuario = $this->crearRepartidor(estado: 'pendiente');
+        // crearUsuario() pone una fecha por defecto: aquí se quita a propósito.
+        $usuario->forceFill(['fecha_nacimiento' => null])->save();
 
         $this->get("/admin/repartidores/{$usuario->id}")->assertOk()
             ->assertSee('Sin fecha de nacimiento')

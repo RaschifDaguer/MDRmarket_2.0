@@ -2,12 +2,16 @@
 
 namespace App\Support;
 
-use App\Filament\Estados;
 use App\Models\Configuracion;
 use App\Models\Documento;
 use Carbon\Carbon;
 
-/** Cuándo vence un documento (licencias y permisos) y si está vencido o por vencer. */
+/**
+ * Cómo se muestra en el panel el vencimiento de un documento (etiqueta y color).
+ * Las fechas ("hoy en Bolivia" y hasta cuándo es "vence pronto") salen de
+ * App\Support\Vencimientos, la misma regla que usa la API: así el panel y la
+ * app nunca dicen cosas distintas.
+ */
 class Vencimiento
 {
     public const VENCIDO = 'vencido';
@@ -25,18 +29,18 @@ class Vencimiento
     /** Hoy en Bolivia, como fecha (YYYY-MM-DD). */
     public static function hoy(): string
     {
-        return now(Estados::ZONA)->toDateString();
+        return Vencimientos::hoyTexto();
     }
 
     public static function diasAviso(): int
     {
-        return (int) Configuracion::valor('dias_aviso_vencimiento', 15);
+        return (int) Configuracion::valor('dias_aviso_vencimiento', Vencimientos::DIAS_AVISO);
     }
 
     /** Último día (inclusive) en que un documento cuenta como "por vencer". */
     public static function limiteAviso(): string
     {
-        return now(Estados::ZONA)->addDays(self::diasAviso())->toDateString();
+        return Vencimientos::limiteAvisoTexto();
     }
 
     /** 'vencido', 'por_vencer' o null (sin fecha o todavía lejos). */
