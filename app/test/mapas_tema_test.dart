@@ -86,6 +86,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('si movió el mapa con el dedo, no se reinicia al llegar otra posición (hasta tocar "Centrar")',
+        (tester) async {
+      Seguimiento con(Coordenada moto) => Seguimiento(
+        estado: EstadoPedido.enCamino,
+        negocioNombre: 'Pollos Marta',
+        negocio: const Coordenada(-17.77, -63.19),
+        destino: const Coordenada(-17.79, -63.17),
+        repartidor: moto,
+      );
+      Future<void> mostrar(Seguimiento s) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SizedBox(height: 400, child: MapaSeguimiento(seguimiento: s))),
+        ),
+      );
+      MapCamera camara() => MapCamera.of(tester.element(find.byType(TileLayer)));
+
+      await mostrar(con(const Coordenada(-17.78, -63.18)));
+      await tester.pump(const Duration(seconds: 1));
+      final inicial = camara().center;
+
+      // Lo arrastra con el dedo para mirar otra zona.
+      await tester.drag(find.byKey(const Key('mapa-tocable')), const Offset(150, 120));
+      await tester.pump(const Duration(seconds: 1));
+      final movida = camara();
+      expect(movida.center, isNot(inicial));
+
+      // Llega otra posición, lejos de lo que se ve: el mapa NO vuelve a encuadrar solo.
+      await mostrar(con(const Coordenada(-17.80, -63.20)));
+      await tester.pump(const Duration(seconds: 5));
+      expect(camara().center, movida.center);
+      expect(camara().zoom, movida.zoom);
+
+      // "Centrar" lo vuelve a encuadrar todo.
+      await tester.tap(find.byKey(const Key('mapa-centrar')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(camara().center, isNot(movida.center));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('selector de dirección: se elige el punto tocando el mapa y sale la calle, no las coordenadas',
         (tester) async {
       Coordenada? elegido;

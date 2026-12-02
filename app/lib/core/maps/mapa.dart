@@ -116,6 +116,17 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
   final _iconos = <TipoPunto, g.BitmapDescriptor>{};
   String? _clavesIconos;
 
+  /// Movió el mapa con el dedo: desde ahí la cámara no se mueve sola (ni para
+  /// encuadrar ni para seguir) y respeta el zoom que eligió; "Centrar" lo vuelve
+  /// a lo automático. No aplica al elegir un punto ([MapaMdr.alTocar]): ahí, al
+  /// usar el GPS, el mapa tiene que ir al punto nuevo.
+  bool _manual = false;
+  bool get _tocoElMapa => _manual && widget.alTocar == null;
+
+  void _alTocarElMapa(PointerDownEvent _) {
+    if (!_manual && widget.alTocar == null) setState(() => _manual = true);
+  }
+
   List<Coordenada> get _todos => [for (final p in widget.puntos) p.punto, ...widget.ruta];
 
   @override
@@ -157,6 +168,10 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
       _movimiento.value = 1;
     }
 
+    // Si movió el mapa con el dedo (acercar, alejar o arrastrar), la cámara se
+    // queda donde la dejó: solo se mueven los marcadores, hasta que toque "Centrar".
+    if (_tocoElMapa) return;
+
     final otrosTipos = !setEquals(
       {for (final p in anterior.puntos) p.tipo},
       {for (final p in widget.puntos) p.tipo},
@@ -196,7 +211,7 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     setState(() {});
     // En OpenStreetMap la cámara acompaña cuadro a cuadro.
     final seguir = widget.seguir;
-    if (seguir != null && !Mapas.google && _osmListo) {
+    if (seguir != null && !Mapas.google && _osmListo && !_tocoElMapa) {
       final repartidor = _mostrados()[TipoPunto.repartidor] ?? seguir;
       _osm.move(_ll(repartidor), _osm.camera.zoom);
     }
@@ -224,15 +239,17 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     }
   }
 
-  /// Vuelve a encuadrar todo (o al punto que sigue): el botón "Centrar".
+  /// El botón "Centrar": vuelve a lo automático. Encuadra todo el recorrido o,
+  /// en el modo GPS, vuelve a su ubicación con el zoom que tenga ahora.
   void _centrar() {
+    setState(() => _manual = false);
     final seguir = widget.seguir;
     if (seguir == null) {
       _encuadrar(animar: true);
     } else if (Mapas.google) {
-      _google?.animateCamera(g.CameraUpdate.newLatLngZoom(_g(seguir), widget.zoomSeguir));
+      _google?.animateCamera(g.CameraUpdate.newLatLng(_g(seguir)));
     } else if (_osmListo) {
-      _osm.move(_ll(seguir), widget.zoomSeguir);
+      _osm.move(_ll(seguir), _osm.camera.zoom);
     }
   }
 
@@ -329,18 +346,22 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     TipoPunto.elegido => g.BitmapDescriptor.hueAzure,
   };
 
-  /// El botón para volver a encuadrar (si movió el mapa con el dedo).
+  /// El botón para volver a lo automático. Si movió el mapa con el dedo, se
+  /// resalta (relleno de color) para que se note que el mapa quedó quieto.
   Widget _botonCentrar(ColorScheme c) => Positioned(
     right: 10,
     bottom: Mapas.google ? 10 : 28,
     child: Material(
-      color: c.surface,
+      color: _tocoElMapa ? c.primary : c.surface,
       shape: const CircleBorder(),
       elevation: 3,
       child: IconButton(
         key: const Key('mapa-centrar'),
         tooltip: widget.seguir != null ? 'Volver a mi ubicación' : 'Ver todo el recorrido',
-        icon: Icon(widget.seguir != null ? Icons.my_location : Icons.center_focus_strong, color: c.primary),
+        icon: Icon(
+          widget.seguir != null ? Icons.my_location : Icons.center_focus_strong,
+          color: _tocoElMapa ? c.onPrimary : c.primary,
+        ),
         onPressed: _centrar,
       ),
     ),
@@ -402,10 +423,12 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
         compassEnabled: widget.seguir != null,
         gestureRecognizers: gestos,
       );
-      return conCentrar ? Stack(children: [mapa, _botonCentrar(c)]) : mapa;
+      // Al tocar el mapa (no el botón), deja de moverse solo.
+      final tocable = Listener(onPointerDown: _alTocarElMapa, child: mapa);
+      return conCentrar ? Stack(children: [tocable, _botonCentrar(c)]) : tocable;
     }
 
-    return Semantics(
+    final mapaOsm = Semantics(
       label: 'Mapa: ${widget.puntos.map((p) => p.titulo ?? p.tipo.name).join(', ')}',
       child: Stack(
         children: [
@@ -476,6 +499,9 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
         ],
       ),
     );
+    // Al tocar el mapa, deja de moverse solo. (Tocar "Centrar" también pasa por
+    // aquí, pero el botón enseguida lo vuelve a lo automático.)
+    return Listener(key: const Key('mapa-tocable'), onPointerDown: _alTocarElMapa, child: mapaOsm);
   }
 }
 
