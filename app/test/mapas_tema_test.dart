@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mdrmarket/core/maps/coordenada.dart';
 import 'package:mdrmarket/core/maps/iconos_mapa.dart';
 import 'package:mdrmarket/core/maps/mapa.dart';
@@ -122,6 +123,58 @@ void main() {
       await tester.tap(find.byKey(const Key('mapa-centrar')));
       await tester.pump(const Duration(seconds: 1));
       expect(camara().center, isNot(movida.center));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('botón "Mi ubicación" (como Google Maps): se centra en la moto, la sigue con el zoom elegido '
+        'y deja de seguirla si arrastra el mapa', (tester) async {
+      Seguimiento con(Coordenada moto) => Seguimiento(
+        estado: EstadoPedido.enCamino,
+        negocioNombre: 'Pollos Marta',
+        negocio: const Coordenada(-17.77, -63.19),
+        destino: const Coordenada(-17.79, -63.17),
+        repartidor: moto,
+      );
+      Future<void> mostrar(Seguimiento s) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: SizedBox(height: 400, child: MapaSeguimiento(seguimiento: s))),
+        ),
+      );
+      MapCamera camara() => MapCamera.of(tester.element(find.byType(TileLayer)));
+      void cerca(LatLng a, Coordenada b) {
+        expect(a.latitude, closeTo(b.latitud, 0.0002));
+        expect(a.longitude, closeTo(b.longitud, 0.0002));
+      }
+
+      const moto1 = Coordenada(-17.78, -63.18);
+      await mostrar(con(moto1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Seguir al repartidor'), findsOneWidget);
+
+      // Toca "Mi ubicación": se centra en la moto.
+      await tester.tap(find.byKey(const Key('mapa-mi-ubicacion')));
+      await tester.pump(const Duration(seconds: 1));
+      cerca(camara().center, moto1);
+
+      // Elige su zoom (en la prueba no hay pellizco: lo cambia el controlador del mapa).
+      final zoomElegido = camara().zoom + 1.5;
+      MapController.of(tester.element(find.byType(TileLayer))).move(camara().center, zoomElegido);
+      await tester.pump();
+
+      // La moto avanza: la cámara la sigue y mantiene el zoom.
+      const moto2 = Coordenada(-17.783, -63.183);
+      await mostrar(con(moto2));
+      await tester.pump(const Duration(seconds: 5));
+      cerca(camara().center, moto2);
+      expect(camara().zoom, closeTo(zoomElegido, 0.01));
+
+      // Arrastra el mapa: deja de seguirla (el mapa queda donde lo dejó).
+      await tester.drag(find.byKey(const Key('mapa-tocable')), const Offset(150, 0));
+      await tester.pump(const Duration(seconds: 1));
+      final quieta = camara().center;
+      await mostrar(con(const Coordenada(-17.786, -63.186)));
+      await tester.pump(const Duration(seconds: 5));
+      expect(camara().center, quieta);
       expect(tester.takeException(), isNull);
     });
 

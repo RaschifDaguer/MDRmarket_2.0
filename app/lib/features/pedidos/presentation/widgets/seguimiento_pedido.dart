@@ -233,6 +233,7 @@ class MapaSeguimiento extends StatelessWidget {
       rutaPorCalles: porCalles,
       // Casi lo que tarda la siguiente posición: avanza sin pausas.
       deslizarDurante: intervaloSeguimiento - const Duration(milliseconds: 300),
+      etiquetaSeguir: 'Seguir al repartidor',
     );
   }
 }

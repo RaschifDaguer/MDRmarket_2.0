@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -45,6 +46,8 @@ class PuntoMapa {
 ///
 /// La cámara encuadra los puntos al abrir y solo vuelve a encuadrar si aparece
 /// uno nuevo o alguno queda fuera de la vista: así no "salta" con cada posición.
+/// El botón "Mi ubicación" la deja siguiendo al repartidor con el zoom que se
+/// elija; si se arrastra el mapa, queda quieta (ver [_Camara]).
 class MapaMdr extends StatefulWidget {
   const MapaMdr({
     super.key,
@@ -58,7 +61,12 @@ class MapaMdr extends StatefulWidget {
     this.zoomSeguir = 17,
     this.relleno = const EdgeInsets.all(48),
     this.deslizarDurante = duracionMovimiento,
+    this.etiquetaSeguir = 'Mi ubicación',
   });
+
+  /// Qué dice el botón que sigue al repartidor ("Mi ubicación" para él;
+  /// "Seguir al repartidor" en el mapa del cliente).
+  final String etiquetaSeguir;
 
   /// Cuánto tarda un marcador en llegar a su posición nueva. En el seguimiento
   /// del cliente, casi lo que tarda en llegar la siguiente: la moto avanza
@@ -116,15 +124,67 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
   final _iconos = <TipoPunto, g.BitmapDescriptor>{};
   String? _clavesIconos;
 
-  /// Movió el mapa con el dedo: desde ahí la cámara no se mueve sola (ni para
-  /// encuadrar ni para seguir) y respeta el zoom que eligió; "Centrar" lo vuelve
-  /// a lo automático. No aplica al elegir un punto ([MapaMdr.alTocar]): ahí, al
-  /// usar el GPS, el mapa tiene que ir al punto nuevo.
-  bool _manual = false;
-  bool get _tocoElMapa => _manual && widget.alTocar == null;
+  /// Cómo se mueve la cámara (ver [_Camara]). Con [MapaMdr.seguir] arranca
+  /// siguiendo; si no, encuadrando todo.
+  late _Camara _camara = widget.seguir != null ? _Camara.siguiendo : _Camara.encuadrando;
 
-  void _alTocarElMapa(PointerDownEvent _) {
-    if (!_manual && widget.alTocar == null) setState(() => _manual = true);
+  /// Al elegir un punto ([MapaMdr.alTocar]) la cámara siempre va al punto
+  /// nuevo (ej. "Usar mi ubicación"): no hay modos ni botones.
+  bool get _conModos => widget.alTocar == null;
+  bool get _libre => _conModos && _camara == _Camara.libre;
+  bool get _siguiendo => _conModos && _camara == _Camara.siguiendo;
+
+  /// A quién sigue el botón "Mi ubicación": [MapaMdr.seguir] o la moto.
+  Coordenada? get _objetivo {
+    final moto = _mostrados()[TipoPunto.repartidor];
+    return moto ?? widget.seguir ?? widget.puntos.where((p) => p.tipo == TipoPunto.repartidor).firstOrNull?.punto;
+  }
+
+  /// Los dedos sobre el mapa (dónde tocaron) para saber qué gesto hace.
+  final _dedos = <int, Offset>{};
+  bool _pellizco = false;
+  Timer? _recentrar;
+
+  void _alBajarDedo(PointerDownEvent e) {
+    if (!_conModos) return;
+    _dedos[e.pointer] = e.position;
+    if (_dedos.length >= 2) _pellizco = true; // dos dedos: acerca o aleja
+  }
+
+  void _alMoverDedo(PointerMoveEvent e) {
+    final inicio = _dedos[e.pointer];
+    if (inicio == null || _pellizco || _dedos.length > 1) return;
+    // Arrastró con un dedo para mirar otra zona: la cámara queda libre (como en Google Maps).
+    if ((e.position - inicio).distance > 16 && _camara != _Camara.libre) setState(() => _camara = _Camara.libre);
+  }
+
+  void _alSubirDedo(PointerEvent e) {
+    if (_dedos.remove(e.pointer) == null || _dedos.isNotEmpty) return;
+    final fuePellizco = _pellizco;
+    _pellizco = false;
+    if (!fuePellizco) return;
+    if (_camara == _Camara.siguiendo) {
+      // Acercó o alejó siguiéndose: queda ese zoom y vuelve a centrarse en él.
+      _volverAlObjetivo();
+    } else if (_camara == _Camara.encuadrando) {
+      setState(() => _camara = _Camara.libre); // si no, el próximo encuadre le quita el zoom
+    }
+  }
+
+  /// La rueda del mouse (web): acerca o aleja como el pellizco.
+  void _alRueda(PointerSignalEvent e) {
+    if (!_conModos || e is! PointerScrollEvent) return;
+    if (_camara == _Camara.encuadrando) {
+      setState(() => _camara = _Camara.libre);
+    } else if (_camara == _Camara.siguiendo) {
+      _recentrar?.cancel();
+      _recentrar = Timer(const Duration(milliseconds: 350), _volverAlObjetivo);
+    }
+  }
+
+  void _volverAlObjetivo() {
+    final o = _objetivo;
+    if (o != null && mounted) _seguirA(o, aunqueSeMueva: true);
   }
 
   List<Coordenada> get _todos => [for (final p in widget.puntos) p.punto, ...widget.ruta];
@@ -168,9 +228,14 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
       _movimiento.value = 1;
     }
 
-    // Si movió el mapa con el dedo (acercar, alejar o arrastrar), la cámara se
-    // queda donde la dejó: solo se mueven los marcadores, hasta que toque "Centrar".
-    if (_tocoElMapa) return;
+    // Arrastró el mapa: la cámara se queda donde la dejó (solo se mueven los
+    // marcadores), hasta que toque "Mi ubicación" o "Ver todo".
+    if (_libre) return;
+    if (_siguiendo) {
+      final o = _hasta[TipoPunto.repartidor] ?? widget.seguir;
+      if (o != null) _seguirA(o); // con el zoom que él eligió
+      return;
+    }
 
     final otrosTipos = !setEquals(
       {for (final p in anterior.puntos) p.tipo},
@@ -187,6 +252,7 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _recentrar?.cancel();
     _movimiento.dispose();
     _osm.dispose();
     super.dispose();
@@ -209,11 +275,10 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
   void _alMover() {
     if (!mounted) return;
     setState(() {});
-    // En OpenStreetMap la cámara acompaña cuadro a cuadro.
-    final seguir = widget.seguir;
-    if (seguir != null && !Mapas.google && _osmListo && !_tocoElMapa) {
-      final repartidor = _mostrados()[TipoPunto.repartidor] ?? seguir;
-      _osm.move(_ll(repartidor), _osm.camera.zoom);
+    // En OpenStreetMap la cámara acompaña a la moto cuadro a cuadro (salvo mientras pellizca).
+    if (_siguiendo && !Mapas.google && _osmListo && _dedos.isEmpty) {
+      final o = _objetivo;
+      if (o != null) _osm.move(_ll(o), _osm.camera.zoom);
     }
   }
 
@@ -231,25 +296,70 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     }
   }
 
-  void _seguirA(Coordenada punto) {
+  /// Centra la cámara en [punto] sin cambiar el zoom. Mientras pellizca no se
+  /// mueve (si no, pelearía con sus dedos).
+  void _seguirA(Coordenada punto, {bool aunqueSeMueva = false}) {
+    if (_dedos.isNotEmpty) return;
     if (Mapas.google) {
       _google?.animateCamera(g.CameraUpdate.newLatLng(_g(punto)));
-    } else if (_osmListo && !_movimiento.isAnimating) {
+    } else if (_osmListo && (aunqueSeMueva || !_movimiento.isAnimating)) {
       _osm.move(_ll(punto), _osm.camera.zoom);
     }
   }
 
-  /// El botón "Centrar": vuelve a lo automático. Encuadra todo el recorrido o,
-  /// en el modo GPS, vuelve a su ubicación con el zoom que tenga ahora.
-  void _centrar() {
-    setState(() => _manual = false);
-    final seguir = widget.seguir;
-    if (seguir == null) {
-      _encuadrar(animar: true);
-    } else if (Mapas.google) {
-      _google?.animateCamera(g.CameraUpdate.newLatLng(_g(seguir)));
+  /// Botón "Mi ubicación" (como el de Google Maps): se centra en él (o en la
+  /// moto) y lo sigue mientras se mueve. Mantiene el zoom que tenga (si el mapa
+  /// está muy lejos, se acerca a nivel de calle); puede acercar o alejar con
+  /// los dedos sin que deje de seguirlo. Si arrastra el mapa, deja de seguir.
+  Future<void> _seguirme() async {
+    final o = _objetivo;
+    if (o == null) return;
+    setState(() => _camara = _Camara.siguiendo);
+    if (Mapas.google) {
+      final control = _google;
+      if (control == null) return;
+      double zoom;
+      try {
+        zoom = await control.getZoomLevel();
+      } catch (_) {
+        zoom = widget.zoomSeguir;
+      }
+      await control.animateCamera(
+        zoom < 14 ? g.CameraUpdate.newLatLngZoom(_g(o), widget.zoomSeguir) : g.CameraUpdate.newLatLng(_g(o)),
+      );
     } else if (_osmListo) {
-      _osm.move(_ll(seguir), _osm.camera.zoom);
+      final zoom = _osm.camera.zoom;
+      _osm.move(_ll(o), zoom < 14 ? widget.zoomSeguir : zoom);
+    }
+  }
+
+  /// Botón "Ver todo el recorrido": encuadra todos los puntos y la ruta.
+  void _verTodo() {
+    setState(() => _camara = _Camara.encuadrando);
+    if (widget.seguir != null) {
+      // En el modo GPS no hay "todo": encuadra sin dejar de mostrarse él.
+      _encuadrarTodo();
+    } else {
+      _encuadrar(animar: true);
+    }
+  }
+
+  /// Encuadra todos los puntos aunque la pantalla tenga [MapaMdr.seguir].
+  void _encuadrarTodo() {
+    final todos = _todos;
+    if (todos.length < 2) return;
+    if (Mapas.google) {
+      _google?.animateCamera(
+        g.CameraUpdate.newLatLngBounds(_limitesGoogle(todos), math.max(widget.relleno.top, widget.relleno.bottom)),
+      );
+    } else if (_osmListo) {
+      _osm.fitCamera(
+        osm.CameraFit.bounds(
+          bounds: osm.LatLngBounds.fromPoints([for (final p in todos) _ll(p)]),
+          padding: widget.relleno,
+          maxZoom: 17,
+        ),
+      );
     }
   }
 
@@ -346,26 +456,49 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     TipoPunto.elegido => g.BitmapDescriptor.hueAzure,
   };
 
-  /// El botón para volver a lo automático. Si movió el mapa con el dedo, se
-  /// resalta (relleno de color) para que se note que el mapa quedó quieto.
-  Widget _botonCentrar(ColorScheme c) => Positioned(
-    right: 10,
-    bottom: Mapas.google ? 10 : 28,
-    child: Material(
-      color: _tocoElMapa ? c.primary : c.surface,
+  /// Abajo a la derecha: "Ver todo el recorrido" y "Mi ubicación" (como el
+  /// botón de Google Maps: azul y relleno mientras lo sigue; vacío si no).
+  Widget _botones(ColorScheme c) {
+    Widget boton({required Key key, required String ayuda, required IconData icono, required bool activo, required VoidCallback alTocar}) => Material(
+      color: activo ? c.primary : c.surface,
       shape: const CircleBorder(),
       elevation: 3,
       child: IconButton(
-        key: const Key('mapa-centrar'),
-        tooltip: widget.seguir != null ? 'Volver a mi ubicación' : 'Ver todo el recorrido',
-        icon: Icon(
-          widget.seguir != null ? Icons.my_location : Icons.center_focus_strong,
-          color: _tocoElMapa ? c.onPrimary : c.primary,
-        ),
-        onPressed: _centrar,
+        key: key,
+        tooltip: ayuda,
+        icon: Icon(icono, color: activo ? c.onPrimary : c.primary),
+        onPressed: alTocar,
       ),
-    ),
-  );
+    );
+    final conTodo = widget.puntos.length > 1;
+    final conSeguir = _objetivo != null;
+    return Positioned(
+      right: 10,
+      bottom: Mapas.google ? 10 : 28,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (conTodo)
+            boton(
+              key: const Key('mapa-centrar'),
+              ayuda: 'Ver todo el recorrido',
+              icono: Icons.zoom_out_map,
+              activo: false,
+              alTocar: _verTodo,
+            ),
+          if (conTodo && conSeguir) const SizedBox(height: 8),
+          if (conSeguir)
+            boton(
+              key: const Key('mapa-mi-ubicacion'),
+              ayuda: widget.etiquetaSeguir,
+              icono: _siguiendo ? Icons.my_location : Icons.location_searching,
+              activo: _siguiendo,
+              alTocar: _seguirme,
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +507,7 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
     // Dentro de una lista con scroll, el mapa se queda con el gesto.
     final gestos = {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)};
     final mostrados = _mostrados();
-    final conCentrar = widget.alTocar == null && (widget.puntos.length > 1 || widget.seguir != null);
+    final conBotones = _conModos && (widget.puntos.length > 1 || _objetivo != null);
 
     if (Mapas.google) {
       final todos = _todos;
@@ -423,9 +556,8 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
         compassEnabled: widget.seguir != null,
         gestureRecognizers: gestos,
       );
-      // Al tocar el mapa (no el botón), deja de moverse solo.
-      final tocable = Listener(onPointerDown: _alTocarElMapa, child: mapa);
-      return conCentrar ? Stack(children: [tocable, _botonCentrar(c)]) : tocable;
+      final tocable = _conDedos(mapa);
+      return conBotones ? Stack(children: [tocable, _botones(c)]) : tocable;
     }
 
     final mapaOsm = Semantics(
@@ -445,6 +577,10 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
                       maxZoom: 17,
                     ),
               onMapReady: () => _osmListo = true,
+              // Doble toque para acercar: si estaba encuadrando todo, queda libre (con ese zoom).
+              onPositionChanged: (_, conGesto) {
+                if (conGesto && _conModos && _camara == _Camara.encuadrando) setState(() => _camara = _Camara.libre);
+              },
               onTap: widget.alTocar == null ? null : (_, p) => widget.alTocar!(Coordenada(p.latitude, p.longitude)),
               interactionOptions: const osm.InteractionOptions(
                 flags: osm.InteractiveFlag.all & ~osm.InteractiveFlag.rotate,
@@ -495,15 +631,32 @@ class _MapaMdrState extends State<MapaMdr> with SingleTickerProviderStateMixin {
               ),
             ],
           ),
-          if (conCentrar) _botonCentrar(c),
+          if (conBotones) _botones(c),
         ],
       ),
     );
-    // Al tocar el mapa, deja de moverse solo. (Tocar "Centrar" también pasa por
-    // aquí, pero el botón enseguida lo vuelve a lo automático.)
-    return Listener(key: const Key('mapa-tocable'), onPointerDown: _alTocarElMapa, child: mapaOsm);
+    return _conDedos(mapaOsm);
   }
+
+  /// Escucha los dedos sobre el mapa (sin quitarle los gestos al mapa) para
+  /// saber si arrastra (la cámara queda libre) o pellizca (sigue con su zoom).
+  Widget _conDedos(Widget mapa) => Listener(
+    key: const Key('mapa-tocable'),
+    onPointerDown: _alBajarDedo,
+    onPointerMove: _alMoverDedo,
+    onPointerUp: _alSubirDedo,
+    onPointerCancel: _alSubirDedo,
+    onPointerSignal: _alRueda,
+    child: mapa,
+  );
 }
+
+/// Cómo se mueve la cámara del mapa:
+/// - encuadrando: muestra todos los puntos y la ruta (lo de siempre al abrir);
+/// - siguiendo: centrada en él (o en la moto) mientras se mueve, con el zoom
+///   que él elija (botón "Mi ubicación", como en Google Maps);
+/// - libre: arrastró el mapa con el dedo; no se mueve sola.
+enum _Camara { encuadrando, siguiendo, libre }
 
 class _Marcador extends StatelessWidget {
   const _Marcador({required this.tipo, required this.estilo, this.titulo});
