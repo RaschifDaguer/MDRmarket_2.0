@@ -12,6 +12,7 @@ import '../../data/mi_negocio_repository.dart';
 import '../../domain/documento_subido.dart';
 import '../../domain/horario.dart';
 import '../../domain/negocio.dart';
+import '../../../notificaciones/presentation/activar_notificaciones.dart';
 
 /// "Más": el aviso de las entregas, perfil, horario, calificaciones, compras
 /// y gastos, documentos, cambiar a la vista cliente y cerrar sesión.
@@ -148,7 +149,7 @@ class MasTab extends ConsumerWidget {
                   ),
                 const Card(
                   margin: EdgeInsets.only(bottom: AppEspacios.s),
-                  child: SelectorTema(),
+                  child: Column(children: [SelectorTema(), ActivarNotificaciones(separadorArriba: true)]),
                 ),
                 const SizedBox(height: AppEspacios.m),
                 const SeguridadPrivacidad(),

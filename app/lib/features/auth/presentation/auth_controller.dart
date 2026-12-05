@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/preferencias.dart';
 import '../../carrito/data/carrito_guardado.dart';
+import '../../notificaciones/data/push_repository.dart';
+import '../../notificaciones/presentation/push_controller.dart';
 import '../data/auth_repository.dart';
 import '../domain/usuario.dart';
 
@@ -39,6 +41,9 @@ class AuthController extends AsyncNotifier<Usuario?> {
 
   Future<void> logout() async {
     final id = state.value?.id;
+    // Antes de cerrar en el servidor (hace falta el token): este navegador deja
+    // de recibir las notificaciones de esta cuenta.
+    await quitarPushDeEsteNavegador(ref.read(pushRepositoryProvider));
     await _repo.logout();
     state = const AsyncData(null);
     // Teléfono compartido: el carrito guardado de esta persona no se queda.
@@ -50,6 +55,8 @@ class AuthController extends AsyncNotifier<Usuario?> {
   /// También borra su carrito guardado. [aviso] se muestra en el inicio de sesión.
   Future<void> cerrarSesionLocal({String? aviso}) async {
     final id = state.value?.id;
+    // El token ya no sirve: solo se anula la suscripción de este navegador.
+    await quitarPushDeEsteNavegador(ref.read(pushRepositoryProvider), avisarAlServidor: false);
     await _repo.cerrarSesionLocal();
     if (aviso != null) ref.read(avisoLoginProvider.notifier).mostrar(aviso);
     state = const AsyncData(null);

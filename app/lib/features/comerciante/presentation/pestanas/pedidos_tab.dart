@@ -14,6 +14,7 @@ import '../../data/mi_negocio_repository.dart';
 import '../../domain/negocio.dart';
 import '../pedido_negocio_screen.dart';
 import '../widgets/cuenta_regresiva.dart';
+import '../../../notificaciones/presentation/activar_notificaciones.dart';
 
 /// Pedidos que llegan al negocio: nuevos, en curso y terminados.
 class PedidosTab extends ConsumerStatefulWidget {
@@ -58,24 +59,31 @@ class _PedidosTabState extends ConsumerState<PedidosTab> {
           padding: const EdgeInsets.fromLTRB(AppEspacios.m, AppEspacios.m, AppEspacios.m, AppEspacios.s),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: 'nuevos',
-                    label: Text('Nuevos${(resumen?.pedidosNuevos ?? 0) > 0 ? ' (${resumen!.pedidosNuevos})' : ''}'),
+            child: Column(
+              children: [
+                const AvisoActivarNotificaciones(),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: 'nuevos',
+                        label: Text('Nuevos${(resumen?.pedidosNuevos ?? 0) > 0 ? ' (${resumen!.pedidosNuevos})' : ''}'),
+                      ),
+                      ButtonSegment(
+                        value: 'en_curso',
+                        label: Text(
+                          'En curso${(resumen?.pedidosEnCurso ?? 0) > 0 ? ' (${resumen!.pedidosEnCurso})' : ''}',
+                        ),
+                      ),
+                      const ButtonSegment(value: 'terminados', label: Text('Terminados')),
+                    ],
+                    selected: {_grupo},
+                    onSelectionChanged: (s) => setState(() => _grupo = s.first),
                   ),
-                  ButtonSegment(
-                    value: 'en_curso',
-                    label: Text('En curso${(resumen?.pedidosEnCurso ?? 0) > 0 ? ' (${resumen!.pedidosEnCurso})' : ''}'),
-                  ),
-                  const ButtonSegment(value: 'terminados', label: Text('Terminados')),
-                ],
-                selected: {_grupo},
-                onSelectionChanged: (s) => setState(() => _grupo = s.first),
-              ),
+                ),
+              ],
             ),
           ),
         ),

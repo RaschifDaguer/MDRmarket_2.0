@@ -8,6 +8,7 @@ import '../../../core/widgets/widgets.dart';
 import '../../auth/domain/usuario.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../cuenta/presentation/widgets/seguridad_privacidad.dart';
+import '../../notificaciones/presentation/activar_notificaciones.dart';
 
 /// Pestaña "Cuenta" del repartidor: sus datos, el tema (el mismo para toda la
 /// app), volver a la vista cliente y cerrar sesión.
@@ -44,7 +45,7 @@ class CuentaRepartidor extends ConsumerWidget {
                   Text(usuario.email, style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant)),
                 ],
                 const SizedBox(height: AppEspacios.m),
-                const Card(child: SelectorTema()),
+                const Card(child: Column(children: [SelectorTema(), ActivarNotificaciones(separadorArriba: true)])),
                 const SizedBox(height: AppEspacios.m),
                 const SeguridadPrivacidad(),
                 const SizedBox(height: AppEspacios.m),

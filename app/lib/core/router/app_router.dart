@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,9 +37,19 @@ import '../../features/repartidor/presentation/pedido_actual_screen.dart';
 import '../../features/repartidor/presentation/registrar_repartidor_screen.dart';
 import '../../features/repartidor/presentation/revision_repartidor.dart';
 import '../../features/terminos/presentation/terminos_screen.dart';
+import '../push/push_navegador.dart' as push;
 
 /// Número de la ruta (ej. /producto/12 → 12).
 int _id(GoRouterState estado) => int.tryParse(estado.pathParameters['id'] ?? '') ?? 0;
+
+/// Pantallas que puede abrir una notificación push al tocarla (la ruta llega
+/// del servicio de notificaciones: no se abre cualquier cosa).
+String? _rutaDeNotificacion(String? ruta) {
+  if (ruta == null) return null;
+  const fijas = {'/notificaciones', '/inicio', '/repartidor/pedido'};
+  if (fijas.contains(ruta) || RegExp(r'^/(negocio/)?pedido/\d+$').hasMatch(ruta)) return ruta;
+  return null;
+}
 
 /// Rutas de la app. Lleva solo a cada pantalla según la sesión:
 /// - revisando sesión o servidor caído -> /splash
@@ -55,7 +65,18 @@ final routerProvider = Provider<GoRouter>((ref) {
   const rutasPublicas = {'/login', '/registro', '/recuperar'};
   const aceptarTerminos = '/aceptar-terminos';
 
-  return GoRouter(
+  // Notificación push tocada con la app cerrada (abre /app/?ir=...): esa
+  // pantalla se abre encima del inicio apenas haya sesión, así tiene "Atrás".
+  String? pendiente = _rutaDeNotificacion(push.rutaInicial());
+  late final GoRouter router;
+  void abrirPendiente() {
+    final ruta = pendiente;
+    if (ruta == null) return;
+    pendiente = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => router.push(ruta));
+  }
+
+  router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: cambiosDeSesion,
     redirect: (context, state) {
@@ -69,7 +90,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (usuario == null) return rutasPublicas.contains(ruta) ? null : '/login';
       // Cuenta antigua o términos nuevos: primero aceptarlos.
       if (usuario.terminosPendientes) return ruta == aceptarTerminos ? null : aceptarTerminos;
-      if (rutasPublicas.contains(ruta) || ruta == '/splash' || ruta == aceptarTerminos) return '/inicio';
+      if (rutasPublicas.contains(ruta) || ruta == '/splash' || ruta == aceptarTerminos) {
+        abrirPendiente();
+        return '/inicio';
+      }
       return null;
     },
     routes: [
@@ -140,4 +164,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/negocio/documentos', builder: (_, _) => const DocumentosNegocioScreen()),
     ],
   );
+
+  // Notificación push tocada con la app abierta: se abre esa pantalla (si hay
+  // sesión; si no, después de entrar).
+  push.escucharToques((recibida) {
+    final ruta = _rutaDeNotificacion(recibida);
+    if (ruta == null) return;
+    final usuario = ref.read(authControllerProvider).value;
+    if (usuario == null || usuario.terminosPendientes) {
+      pendiente = ruta;
+    } else {
+      router.push(ruta);
+    }
+  });
+
+  return router;
 });
