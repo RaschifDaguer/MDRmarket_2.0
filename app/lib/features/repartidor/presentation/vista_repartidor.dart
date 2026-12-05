@@ -12,6 +12,7 @@ import '../../../core/theme/app_espacios.dart';
 import '../../../core/theme/app_movimiento.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../chat/presentation/boton_chat.dart';
 import '../../pedidos/domain/pedido.dart';
 import '../../pedidos/presentation/widgets/piezas_pedido.dart';
 import '../data/repartidor_repository.dart';
@@ -534,6 +535,7 @@ class _TarjetaEnCurso extends StatelessWidget {
                       '#${pedido.id} · ${pedido.negocioNombre}',
                       style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant),
                     ),
+                    AvisoChat(pedido.chatSinLeer, key: const Key('aviso-chat-en-curso')),
                   ],
                 ),
               ),

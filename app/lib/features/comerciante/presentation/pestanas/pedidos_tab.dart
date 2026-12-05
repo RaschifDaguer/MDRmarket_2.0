@@ -8,6 +8,7 @@ import '../../../../core/formato/formato.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_espacios.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../chat/presentation/boton_chat.dart';
 import '../../../pedidos/domain/pedido.dart';
 import '../../../pedidos/presentation/widgets/piezas_pedido.dart';
 import '../../data/mi_negocio_repository.dart';
@@ -219,6 +220,7 @@ class _TarjetaPedidoNegocioState extends ConsumerState<_TarjetaPedidoNegocio> {
                   ],
                 ),
                 Text(Formato.hace(pedido.creado), style: textos.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                if (pedido.chatSinLeer > 0) AvisoChat(pedido.chatSinLeer, key: Key('aviso-chat-${pedido.id}')),
                 const SizedBox(height: AppEspacios.xs),
                 if (pedido.items.isEmpty)
                   Text('${pedido.unidades} producto${pedido.unidades == 1 ? '' : 's'}', style: textos.bodyMedium)

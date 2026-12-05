@@ -7,6 +7,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/theme/app_movimiento.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../chat/presentation/boton_chat.dart';
 import '../../pedidos/domain/pedido.dart';
 import '../../pedidos/presentation/widgets/piezas_pedido.dart';
 import '../data/mi_negocio_repository.dart';
@@ -144,6 +145,15 @@ class _DetalleState extends ConsumerState<_Detalle> {
 
         return Pantalla(
           titulo: titulo,
+          acciones: [
+            BotonChat(
+              pedido: p,
+              alVolver: () {
+                ref.invalidate(pedidoNegocioProvider(_id));
+                ref.invalidate(pedidosNegocioProvider);
+              },
+            ),
+          ],
           abajo: p.acciones.isEmpty
               ? null
               : Padding(

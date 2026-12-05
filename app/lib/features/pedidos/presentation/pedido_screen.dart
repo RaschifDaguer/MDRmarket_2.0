@@ -8,6 +8,7 @@ import '../../../core/formato/formato.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../chat/presentation/boton_chat.dart';
 import '../data/pedidos_repository.dart';
 import '../domain/pedido.dart';
 import 'calificar_sheet.dart';
@@ -109,6 +110,15 @@ class _PedidoScreenState extends ConsumerState<PedidoScreen> {
 
         return Pantalla(
           titulo: titulo,
+          acciones: [
+            BotonChat(
+              pedido: p,
+              alVolver: () {
+                ref.invalidate(pedidoProvider(widget.pedidoId));
+                ref.invalidate(misPedidosProvider);
+              },
+            ),
+          ],
           child: RefreshIndicator(
             onRefresh: () => ref.refresh(pedidoProvider(widget.pedidoId).future),
             child: ListView(

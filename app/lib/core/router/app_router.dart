@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/catalogo/presentation/buscar_view.dart';
+import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/catalogo/presentation/tiendas_view.dart';
 import '../../features/cuenta/presentation/direcciones_screen.dart';
 import '../../features/notificaciones/presentation/notificaciones_screen.dart';
@@ -47,7 +48,7 @@ int _id(GoRouterState estado) => int.tryParse(estado.pathParameters['id'] ?? '')
 String? _rutaDeNotificacion(String? ruta) {
   if (ruta == null) return null;
   const fijas = {'/notificaciones', '/inicio', '/repartidor/pedido'};
-  if (fijas.contains(ruta) || RegExp(r'^/(negocio/)?pedido/\d+$').hasMatch(ruta)) return ruta;
+  if (fijas.contains(ruta) || RegExp(r'^/((negocio/)?pedido|chat)/\d+$').hasMatch(ruta)) return ruta;
   return null;
 }
 
@@ -147,6 +148,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/direcciones', builder: (_, _) => const DireccionesScreen()),
       GoRoute(path: '/notificaciones', builder: (_, _) => const NotificacionesScreen()),
+      // Chat del pedido (cliente, tienda y repartidor).
+      GoRoute(
+        path: '/chat/:id',
+        builder: (_, s) => ChatScreen(pedidoId: _id(s)),
+      ),
 
       // Comerciante (su negocio)
       GoRoute(
