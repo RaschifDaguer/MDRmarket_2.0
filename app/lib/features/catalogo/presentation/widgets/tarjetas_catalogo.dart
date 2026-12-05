@@ -124,11 +124,15 @@ class TarjetaProducto extends StatelessWidget {
     required this.alTocar,
     this.mostrarNegocio = true,
     this.prefijoClave = 'producto',
+    this.sobreFoto,
   });
 
   final Producto producto;
   final VoidCallback alTocar;
   final bool mostrarNegocio;
+
+  /// Algo encima de la foto, abajo a la derecha (ej. el corazón de favoritos).
+  final Widget? sobreFoto;
 
   /// Para no repetir la clave si el producto sale dos veces (ej. en "Ofertas del día").
   final String prefijoClave;
@@ -172,6 +176,7 @@ class TarjetaProducto extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (sobreFoto != null) Positioned(bottom: AppEspacios.xs, right: AppEspacios.xs, child: sobreFoto!),
                 ],
               ),
             ),
@@ -214,10 +219,13 @@ class TarjetaProducto extends StatelessWidget {
 
 /// Negocio en la lista de tiendas.
 class TarjetaTienda extends StatelessWidget {
-  const TarjetaTienda({super.key, required this.tienda, required this.alTocar});
+  const TarjetaTienda({super.key, required this.tienda, required this.alTocar, this.alFinal});
 
   final Tienda tienda;
   final VoidCallback alTocar;
+
+  /// A la derecha, en vez de la flecha (ej. el corazón de favoritos).
+  final Widget? alFinal;
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +272,7 @@ class TarjetaTienda extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: c.onSurfaceVariant),
+              alFinal ?? Icon(Icons.chevron_right, color: c.onSurfaceVariant),
             ],
           ),
         ),

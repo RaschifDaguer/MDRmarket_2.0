@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Comerciante;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\DireccionController;
 use App\Http\Controllers\Api\DocumentoController;
+use App\Http\Controllers\Api\FavoritoController;
 use App\Http\Controllers\Api\MapaController;
 use App\Http\Controllers\Api\MultimediaController;
 use App\Http\Controllers\Api\NegocioController;
@@ -92,6 +93,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('me/faltantes/{rol}', [PerfilController::class, 'faltantes']);
     Route::get('documentos', [DocumentoController::class, 'index']);
     Route::get('direcciones', [DireccionController::class, 'index']);
+    // Tiendas y productos guardados con el corazón.
+    Route::get('favoritos', [FavoritoController::class, 'index']);
     Route::get('pedidos', [PedidoController::class, 'index']);
     Route::get('pedidos/{pedido}', [PedidoController::class, 'show']);
     Route::get('negocios', [NegocioController::class, 'index']);
@@ -141,6 +144,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('direcciones', [DireccionController::class, 'store']);
         Route::match(['put', 'patch'], 'direcciones/{direccion}', [DireccionController::class, 'update']);
         Route::delete('direcciones/{direccion}', [DireccionController::class, 'destroy']);
+        Route::put('favoritos/tiendas/{id}', [FavoritoController::class, 'guardarTienda'])->whereNumber('id');
+        Route::delete('favoritos/tiendas/{id}', [FavoritoController::class, 'quitarTienda'])->whereNumber('id');
+        Route::put('favoritos/productos/{id}', [FavoritoController::class, 'guardarProducto'])->whereNumber('id');
+        Route::delete('favoritos/productos/{id}', [FavoritoController::class, 'quitarProducto'])->whereNumber('id');
         Route::post('envio/cotizar', [PedidoController::class, 'cotizar']);
         Route::post('pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar']);
         Route::put('resenas', [ResenaController::class, 'guardar']);

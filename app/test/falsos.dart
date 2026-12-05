@@ -36,6 +36,8 @@ import 'package:mdrmarket/features/comerciante/domain/horario.dart';
 import 'package:mdrmarket/features/comerciante/domain/mi_producto.dart';
 import 'package:mdrmarket/features/comerciante/domain/negocio.dart';
 import 'package:mdrmarket/features/comerciante/presentation/widgets/fotos_producto.dart';
+import 'package:mdrmarket/features/favoritos/data/favoritos_repository.dart';
+import 'package:mdrmarket/features/favoritos/domain/favoritos.dart';
 import 'package:mdrmarket/features/notificaciones/data/notificaciones_repository.dart';
 import 'package:mdrmarket/features/notificaciones/domain/notificacion.dart';
 import 'package:mdrmarket/features/pedidos/data/pedidos_repository.dart';
@@ -381,6 +383,42 @@ class CatalogoFalso extends CatalogoRepository {
     ),
     productos: const [pollo, papas],
   );
+}
+
+/// Favoritos sin internet: empieza con [inicial] y anota lo que se guarda y se
+/// quita. Con [falla], guardar o quitar da ese error (como si la API fallara).
+class FavoritosFalso extends FavoritosRepository {
+  FavoritosFalso({Favoritos inicial = const Favoritos(), this.falla})
+    : _tiendas = inicial.tiendas.toList(),
+      _productos = inicial.productos.toList(),
+      super(Dio());
+
+  final List<Tienda> _tiendas;
+  final List<Producto> _productos;
+  final ApiException? falla;
+
+  /// Lo que pidió la app, en orden: "+tienda 5", "-producto 10"…
+  final cambios = <String>[];
+
+  @override
+  Future<Favoritos> todos() async => Favoritos(tiendas: List.of(_tiendas), productos: List.of(_productos));
+
+  Future<void> _cambio(String cambio) async {
+    if (falla != null) throw falla!;
+    cambios.add(cambio);
+  }
+
+  @override
+  Future<void> guardarTienda(int id) => _cambio('+tienda $id');
+
+  @override
+  Future<void> quitarTienda(int id) => _cambio('-tienda $id');
+
+  @override
+  Future<void> guardarProducto(int id) => _cambio('+producto $id');
+
+  @override
+  Future<void> quitarProducto(int id) => _cambio('-producto $id');
 }
 
 class PedidosFalso extends PedidosRepository {
@@ -1070,7 +1108,9 @@ List overridesFalsos({
 
   /// Guardar una imagen en la galería (el QR de la tienda). Por defecto, sin hacer nada.
   GuardarImagen? guardarImagen,
+  FavoritosFalso? favoritos,
 }) => [
+  favoritosRepositoryProvider.overrideWithValue(favoritos ?? FavoritosFalso()),
   guardarImagenProvider.overrideWithValue(guardarImagen ?? (_, _) async => 'QR guardado en tu galería'),
   // Elegir la captura de un comprobante o del QR (sin galería).
   elegirCapturaProvider.overrideWithValue(() async => fotoDePrueba),

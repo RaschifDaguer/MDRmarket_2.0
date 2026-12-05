@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/formato/formato.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../favoritos/presentation/boton_favorito.dart';
 import '../data/catalogo_repository.dart';
 import '../domain/producto.dart';
 import '../domain/tienda.dart';
@@ -30,6 +31,7 @@ class TiendaScreen extends ConsumerWidget {
       data: (d) => Pantalla(
         titulo: d.tienda.nombre,
         anchoMaximo: 1100,
+        acciones: [BotonFavorito.tienda(d.tienda)],
         child: RefreshIndicator(
           onRefresh: () => ref.refresh(tiendaDetalleProvider(tiendaId).future),
           child: CustomScrollView(

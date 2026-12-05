@@ -504,6 +504,32 @@ Reseña (en `resenas` de producto o tienda):
 ```
 La primera que se guarda queda como predeterminada. Fuera del 10mo anillo → **422** en `latitud`.
 
+### Favoritos 🔒
+
+Tiendas y productos que el usuario guarda con el corazón.
+
+`GET /favoritos` — lo que guardó, **el último primero**. Cada tienda viene igual
+que en `GET /tiendas` y cada producto igual que en `GET /productos` (sirven las
+mismas tarjetas):
+```json
+{
+  "tiendas": [{ "id": 4, "nombre": "FarmaSuper", "abierto": true, "total_productos": 12, "…": "…" }],
+  "productos": [{ "id": 21, "nombre": "Crema Hidratante Facial 50 g", "precio_final": "22.40", "…": "…" }]
+}
+```
+Solo salen los que el catálogo deja ver. Si una tienda queda suspendida o un
+producto deja de venderse, no aparece en la lista, pero **vuelve solo** cuando
+se habilita otra vez (no hay que guardarlo de nuevo).
+
+Guardar y quitar (los dos responden `{ "tipo": "tienda", "id": 4, "favorito": true }`, o `false` al quitar):
+- `PUT /favoritos/tiendas/{id}` · `DELETE /favoritos/tiendas/{id}`
+- `PUT /favoritos/productos/{id}` · `DELETE /favoritos/productos/{id}`
+
+Guardar algo que ya estaba (o quitar algo que no estaba) no da error. Si la
+tienda o el producto no está en el catálogo → **404** ("Este negocio no está
+disponible." / "Este producto ya no está disponible."). Máximo **100 tiendas y
+100 productos** por usuario: el siguiente da **422** en `tienda` o `producto`.
+
 ### Envío 🔒
 
 `POST /envio/cotizar` `{ "negocio_id": 4, "latitud": -17.7895, "longitud": -63.1803, "productos": [21, 22] }`
