@@ -8,7 +8,9 @@ import '../../../core/theme/app_espacios.dart';
 import '../../../core/theme/app_movimiento.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../chat/presentation/boton_chat.dart';
+import '../../pedidos/data/pedidos_repository.dart';
 import '../../pedidos/domain/pedido.dart';
+import '../../pedidos/presentation/widgets/imagen_pago.dart';
 import '../../pedidos/presentation/widgets/piezas_pedido.dart';
 import '../data/mi_negocio_repository.dart';
 import '../domain/negocio.dart';
@@ -90,6 +92,105 @@ class _DetalleState extends ConsumerState<_Detalle> {
     } finally {
       if (mounted) setState(() => _cambiando = false);
     }
+  }
+
+  /// Revisó el comprobante en su banco: el pago llegó (acepta el pedido) o no
+  /// (con el motivo que verá el cliente).
+  Future<void> _revisarPago(Pedido p, {required bool llego}) async {
+    String? motivo;
+    if (llego) {
+      final seguro = await showDialog<bool>(
+        context: context,
+        builder: (contexto) => AlertDialog(
+          title: Text('¿Llegaron ${Formato.bs(p.total)} a tu cuenta?'),
+          content: const Text(
+            'Confírmalo solo si ya lo viste en la app de tu banco (no te guíes solo por la captura). '
+            'Al confirmar, el pedido queda aceptado.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Todavía no')),
+            FilledButton(
+              key: const Key('confirmar-pago-llego'),
+              onPressed: () => Navigator.pop(contexto, true),
+              child: const Text('Sí, llegó'),
+            ),
+          ],
+        ),
+      );
+      if (seguro != true) return;
+    } else {
+      motivo = await showDialog<String>(
+        context: context,
+        builder: (_) =>
+            const DialogoMotivo(titulo: '¿Por qué no confirmas el pago?', opciones: DialogoMotivo.pagoNoLlego),
+      );
+      if (motivo == null) return;
+    }
+    if (!mounted) return;
+    setState(() => _cambiando = true);
+    try {
+      await ref
+          .read(miNegocioRepositoryProvider)
+          .revisarPago(widget.negocio.id, widget.pedidoId, llego: llego, motivo: motivo);
+      _actualizarTodo();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(llego ? 'Pago confirmado: el pedido quedó aceptado' : 'Le avisamos al cliente')),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.errorDe('pago') ?? e.errorDe('motivo') ?? e.mensaje)));
+      }
+      ref.invalidate(pedidoNegocioProvider(_id));
+    } finally {
+      if (mounted) setState(() => _cambiando = false);
+    }
+  }
+
+  /// Pedido cancelado con el pago enviado: ya lo devolvió, o el pago nunca llegó.
+  Future<void> _devolucion(Pedido p, {required bool devuelto}) async {
+    final monto = Formato.bs(p.total);
+    final seguro = await showDialog<bool>(
+      context: context,
+      builder: (contexto) => AlertDialog(
+        title: Text(devuelto ? '¿Ya le devolviste $monto al cliente?' : '¿El pago nunca llegó a tu cuenta?'),
+        content: Text(
+          devuelto
+              ? 'Le avisaremos al cliente para que lo revise en su banco.'
+              : 'Revisa bien tu banco: le diremos al cliente que el pago no llegó y podrá reportarlo con su comprobante.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(contexto, false), child: const Text('Volver')),
+          FilledButton(
+            key: const Key('confirmar-devolucion'),
+            onPressed: () => Navigator.pop(contexto, true),
+            child: Text(devuelto ? 'Sí, lo devolví' : 'Sí, no llegó'),
+          ),
+        ],
+      ),
+    );
+    if (seguro != true || !mounted) return;
+    setState(() => _cambiando = true);
+    try {
+      await ref.read(miNegocioRepositoryProvider).devolucion(widget.negocio.id, widget.pedidoId, devuelto: devuelto);
+      _actualizarTodo();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.errorDe('pago') ?? e.mensaje)));
+      }
+      ref.invalidate(pedidoNegocioProvider(_id));
+    } finally {
+      if (mounted) setState(() => _cambiando = false);
+    }
+  }
+
+  void _actualizarTodo() {
+    ref.invalidate(pedidoNegocioProvider(_id));
+    ref.invalidate(pedidosNegocioProvider);
+    ref.invalidate(resumenNegocioProvider(widget.negocio.id));
   }
 
   Future<void> _marcar(ItemPedido item, bool alistado) async {
@@ -197,7 +298,7 @@ class _DetalleState extends ConsumerState<_Detalle> {
             child: ListView(
               padding: const EdgeInsets.all(AppEspacios.m),
               children: [
-                if (p.estado == EstadoPedido.pendiente && p.aceptarAntes != null) ...[
+                if (p.estado == EstadoPedido.pendiente && p.aceptarAntes != null && !p.pagoEnRevision) ...[
                   Card(
                     color: c.primaryContainer,
                     child: Padding(
@@ -223,16 +324,38 @@ class _DetalleState extends ConsumerState<_Detalle> {
                   EstadoReparto(pedido: p),
                   const SizedBox(height: AppEspacios.m),
                 ],
-                // Con QR: se acepta recién cuando el cliente pagó (la API no deja antes).
-                if (p.esperandoPagoQr) ...[
+                // Con QR: se acepta al confirmar el pago (la API no deja antes).
+                if (p.faltaPagarQr) ...[
                   Card(
                     key: const Key('esperando-pago-qr'),
                     color: c.tertiaryContainer,
-                    child: const ListTile(
-                      leading: Icon(Icons.qr_code_2),
-                      title: Text('Esperando el pago con QR'),
-                      subtitle: Text('Podrás aceptarlo cuando el cliente pague. Te llegará un aviso.'),
+                    child: ListTile(
+                      leading: const Icon(Icons.qr_code_2),
+                      title: const Text('Esperando el pago con QR'),
+                      subtitle: Text(
+                        p.pagoQr?.motivoRechazo == null
+                            ? 'El cliente te pagará con tu QR y te enviará el comprobante. Te llegará un aviso.'
+                            : 'No confirmaste el pago (${p.pagoQr!.motivoRechazo}). Esperando otro comprobante.',
+                      ),
                     ),
+                  ),
+                  const SizedBox(height: AppEspacios.m),
+                ],
+                if (p.pagoEnRevision) ...[
+                  _RevisarPago(
+                    pedido: p,
+                    cambiando: _cambiando,
+                    alLlegar: () => _revisarPago(p, llego: true),
+                    alNoLlegar: () => _revisarPago(p, llego: false),
+                  ),
+                  const SizedBox(height: AppEspacios.m),
+                ],
+                if (p.pagoPorDevolver) ...[
+                  _DevolverPago(
+                    pedido: p,
+                    cambiando: _cambiando,
+                    alDevolver: () => _devolucion(p, devuelto: true),
+                    alNoLlego: () => _devolucion(p, devuelto: false),
                   ),
                   const SizedBox(height: AppEspacios.m),
                 ],
@@ -401,6 +524,137 @@ class _ListaAlistar extends StatelessWidget {
   }
 }
 
+/// El cliente envió el comprobante: la tienda revisa en su banco y confirma
+/// (el pedido queda aceptado) o dice que no llegó.
+class _RevisarPago extends ConsumerWidget {
+  const _RevisarPago({required this.pedido, required this.cambiando, required this.alLlegar, required this.alNoLlegar});
+
+  final Pedido pedido;
+  final bool cambiando;
+  final VoidCallback alLlegar;
+  final VoidCallback alNoLlegar;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textos = Theme.of(context).textTheme;
+    final c = Theme.of(context).colorScheme;
+    final pago = pedido.pagoQr!;
+    final clave = (pedidoId: pedido.id, subido: pago.comprobanteSubido);
+    return Card(
+      key: const Key('revisar-pago'),
+      color: c.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(AppEspacios.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Revisa el pago con QR', style: textos.titleMedium?.copyWith(color: c.onPrimaryContainer)),
+            if (pedido.aceptarAntes != null) ...[
+              const SizedBox(height: AppEspacios.xs),
+              CuentaRegresiva(hasta: pedido.aceptarAntes!, antes: 'Revisa en'),
+            ],
+            const SizedBox(height: AppEspacios.xs),
+            Text(
+              'Abre la app de tu banco y fíjate si llegaron ${Formato.bs(pedido.total)}. '
+              'Al confirmar el pago, el pedido queda aceptado.',
+              style: textos.bodySmall?.copyWith(color: c.onPrimaryContainer),
+            ),
+            const SizedBox(height: AppEspacios.s),
+            ImagenPago(
+              key: const Key('comprobante-cliente'),
+              imagen: ref.watch(comprobantePedidoProvider(clave)),
+              alto: 260,
+              descripcion: 'Comprobante del pedido ${pedido.id}',
+              alReintentar: () => ref.invalidate(comprobantePedidoProvider(clave)),
+            ),
+            if (pago.numeroOperacion != null) ...[
+              const SizedBox(height: AppEspacios.s),
+              _Dato(icono: Icons.tag, texto: 'Número de operación: ${pago.numeroOperacion}', copiable: true),
+            ],
+            const SizedBox(height: AppEspacios.s),
+            FilledButton.icon(
+              key: const Key('pago-llego'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: cambiando ? null : alLlegar,
+              icon: const Icon(Icons.check_circle_outline),
+              label: const Text('Sí, llegó el pago'),
+            ),
+            TextButton.icon(
+              key: const Key('pago-no-llego'),
+              style: TextButton.styleFrom(foregroundColor: c.error),
+              onPressed: cambiando ? null : alNoLlegar,
+              icon: const Icon(Icons.cancel_outlined),
+              label: const Text('No llegó'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Se canceló con el pago enviado: la tienda le devuelve el dinero al cliente
+/// y lo marca (o dice que el pago nunca le llegó, si no lo había confirmado).
+class _DevolverPago extends StatelessWidget {
+  const _DevolverPago({
+    required this.pedido,
+    required this.cambiando,
+    required this.alDevolver,
+    required this.alNoLlego,
+  });
+
+  final Pedido pedido;
+  final bool cambiando;
+  final VoidCallback alDevolver;
+  final VoidCallback alNoLlego;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final c = Theme.of(context).colorScheme;
+    final confirmado = pedido.pagoQr?.confirmado != null;
+    return Card(
+      key: const Key('devolver-pago'),
+      color: c.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(AppEspacios.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Devuelve ${Formato.bs(pedido.total)} al cliente',
+              style: textos.titleMedium?.copyWith(color: c.onErrorContainer),
+            ),
+            const SizedBox(height: AppEspacios.xs),
+            Text(
+              confirmado
+                  ? 'El pedido se canceló y ya estaba pagado. Pídele al cliente por el chat su QR o su cuenta, '
+                        'devuélvele el dinero y márcalo aquí.'
+                  : 'El pedido se canceló con el comprobante sin revisar. Si el dinero llegó a tu cuenta, devuélvelo '
+                        'al cliente (pídele su QR o su cuenta por el chat) y márcalo aquí.',
+              style: textos.bodySmall?.copyWith(color: c.onErrorContainer),
+            ),
+            const SizedBox(height: AppEspacios.s),
+            FilledButton.icon(
+              key: const Key('marcar-devuelto'),
+              onPressed: cambiando ? null : alDevolver,
+              icon: const Icon(Icons.undo),
+              label: const Text('Ya lo devolví'),
+            ),
+            if (!confirmado)
+              TextButton(
+                key: const Key('pago-nunca-llego'),
+                style: TextButton.styleFrom(foregroundColor: c.onErrorContainer),
+                onPressed: cambiando ? null : alNoLlego,
+                child: const Text('El pago nunca llegó a mi cuenta'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Cuánto cobra el repartidor (efectivo, con el cambio) o cómo va el pago con QR.
 class _Cobro extends StatelessWidget {
   const _Cobro({required this.pedido});
@@ -411,15 +665,16 @@ class _Cobro extends StatelessWidget {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final efectivo = pedido.metodoPago == 'efectivo';
+    final operacion = pedido.pagoQr?.numeroOperacion;
     final detalle = efectivo && pedido.pagaCon != null
         ? 'Paga con ${Formato.bs(pedido.pagaCon)} · cambio ${Formato.bs(pedido.cambio)}'
-        : pedido.estadoPagoTexto;
+        : [?pedido.estadoPagoTexto, if (operacion != null) 'Operación $operacion'].join(' · ');
     return Card(
       key: const Key('cobro'),
       child: ListTile(
         leading: Icon(efectivo ? Icons.payments_outlined : Icons.qr_code_2),
         title: Text(efectivo ? 'Cobra el repartidor (efectivo)' : pedido.metodoPagoTexto),
-        subtitle: detalle == null ? null : Text(detalle),
+        subtitle: detalle.isEmpty ? null : Text(detalle),
         trailing: Text(Formato.bs(pedido.total), style: textos.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       ),
     );
@@ -541,12 +796,23 @@ class _Linea extends StatelessWidget {
 /// cerrando") o "Otro" con el texto. Con un motivo rápido el texto es un
 /// detalle opcional. Devuelve el motivo que verá el cliente, o null si cancela.
 class DialogoMotivo extends StatefulWidget {
-  const DialogoMotivo({super.key, required this.titulo});
+  const DialogoMotivo({super.key, required this.titulo, this.opciones = rapidos});
 
   final String titulo;
 
+  /// Motivos rápidos que se muestran (el último tiene que ser "Otro").
+  final List<(String, String)> opciones;
+
   /// Motivos rápidos: [clave del botón, texto que se envía].
   static const rapidos = [('sin-stock', 'Sin stock'), ('cerrando', 'Estamos cerrando'), ('otro', 'Otro')];
+
+  /// Para no confirmar un pago con QR.
+  static const pagoNoLlego = [
+    ('no-llego', 'No llegó a mi cuenta'),
+    ('monto', 'El monto no es el del pedido'),
+    ('otro-pago', 'El comprobante es de otro pago'),
+    ('otro', 'Otro'),
+  ];
 
   @override
   State<DialogoMotivo> createState() => _DialogoMotivoState();
@@ -589,7 +855,7 @@ class _DialogoMotivoState extends State<DialogoMotivo> {
               spacing: AppEspacios.s,
               runSpacing: AppEspacios.s,
               children: [
-                for (final (clave, texto) in DialogoMotivo.rapidos)
+                for (final (clave, texto) in widget.opciones)
                   ChoiceChip(
                     key: Key('motivo-$clave'),
                     label: Text(texto),

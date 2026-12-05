@@ -33,7 +33,10 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
     final carrito = ref.watch(carritoProvider);
 
     return detalle.when(
-      loading: () => const Pantalla(titulo: 'Producto', child: Center(child: CircularProgressIndicator())),
+      loading: () => const Pantalla(
+        titulo: 'Producto',
+        child: Center(child: CircularProgressIndicator()),
+      ),
       error: (e, _) => Pantalla(
         titulo: 'Producto',
         child: VistaError(error: e, alReintentar: () => ref.invalidate(productoDetalleProvider(widget.productoId))),
@@ -139,10 +142,7 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
                     _TarjetaNegocio(producto: p, pedidoMinimo: d.pedidoMinimo, tiempo: d.tiempoPreparacionMin),
                     const SizedBox(height: AppEspacios.s),
                     _Llegada(negocioId: p.negocio.id),
-                    if (p.soloMayores) ...[
-                      const SizedBox(height: AppEspacios.s),
-                      const AvisoSoloMayores(),
-                    ],
+                    if (p.soloMayores) ...[const SizedBox(height: AppEspacios.s), const AvisoSoloMayores()],
                     if (p.descripcion != null && p.descripcion!.isNotEmpty) ...[
                       const SizedBox(height: AppEspacios.m),
                       Text('Descripción', style: Theme.of(context).textTheme.titleMedium),
@@ -226,13 +226,14 @@ class _Llegada extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final envio = ref.watch(tiendaDetalleProvider(negocioId)).value?.tienda.envio;
+    final tienda = ref.watch(tiendaDetalleProvider(negocioId)).value?.tienda;
+    final envio = tienda?.envio;
     final c = Theme.of(context).colorScheme;
     Widget dato(IconData icono, String texto) => Chip(
-          avatar: Icon(icono, size: 18, color: c.primary),
-          label: Text(texto),
-          visualDensity: VisualDensity.compact,
-        );
+      avatar: Icon(icono, size: 18, color: c.primary),
+      label: Text(texto),
+      visualDensity: VisualDensity.compact,
+    );
     return Wrap(
       key: const Key('llegada-producto'),
       spacing: AppEspacios.s,
@@ -242,7 +243,8 @@ class _Llegada extends ConsumerWidget {
           dato(Icons.schedule, 'Llega en ${envio.tiempoTexto}'),
           dato(Icons.delivery_dining_outlined, 'Envío ${Formato.bs(envio.costoEnvio)}'),
         ],
-        dato(Icons.verified_user_outlined, 'Efectivo o QR'),
+        // QR solo si la tienda subió su QR de cobro.
+        dato(Icons.verified_user_outlined, tienda == null || tienda.aceptaQr ? 'Efectivo o QR' : 'Pago en efectivo'),
       ],
     );
   }

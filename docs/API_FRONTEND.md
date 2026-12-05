@@ -526,7 +526,8 @@ Fuera de cobertura → **422** en `latitud`. Tarifas: hasta 3 km 3 Bs · 6 km 5 
 }
 ```
 - En vez de `direccion_id` se puede mandar `direccion`, `referencia`, `latitud` y `longitud`.
-- `metodo_pago`: **`efectivo`** (se paga al recibir) o **`qr`** (cobro simulado, ver abajo).
+- `metodo_pago`: **`efectivo`** (se paga al recibir) o **`qr`** (se le paga a la tienda con su QR,
+  ver abajo). `qr` solo si la tienda subió su QR de cobro (**422** si no).
   Tarjeta y transferencia ya no se aceptan (**422** "Elige pagar en efectivo o con QR.").
 - El precio de cada producto lo pone la API (con la oferta vigente).
 - **422** con el motivo: negocio cerrado o no disponible, producto agotado
@@ -563,32 +564,69 @@ Respuesta **201** (igual que `GET /pedidos/{id}`):
 `GET /pedidos` — mis pedidos (de a 20, con `total_items`).
 `POST /pedidos/{id}/cancelar` `{ "motivo": "…" }` — solo mientras está `pendiente`.
 
-#### Pago con QR (simulado: no se cobra dinero real)
-Sigue los mismos pasos que un cobro de verdad, pero sin banco:
+#### Pago con QR (el dinero va directo a la tienda)
+MDR Market no recibe el dinero: el cliente le paga a la tienda con el QR de
+cobro de su banco y envía el comprobante; la tienda revisa en su banco que
+llegó y lo confirma.
 
-1. **Se pide con `metodo_pago: "qr"`.** El comprador recibe además
-   `"pago_qr": { "referencia": "QR-…", "contenido": "https://…/pago-qr/QR-…" }`, con
-   `estado_pago: "pendiente"`. La app dibuja un QR con `contenido`.
-2. **Se paga de una de dos formas:**
-   - Escaneando el QR con otro celular: abre la "pasarela" de prueba, que
-     muestra el monto y un botón **Pagar**.
-   - Desde la app: **`POST /pedidos/{id}/pago-qr`** ("Simular pago"). Solo el
-     comprador; con otro usuario responde **404**.
-3. **Al procesarse el cobro:**
-   - `estado_pago` pasa a `pagado`;
-   - el cliente recibe la notificación **"Cobro realizado"**;
-   - el negocio recibe "Pedido #N pagado con QR".
+**La tienda sube su QR** (`dueno.negocio`):
+- `POST /negocios/{n}/qr-cobro` (multipart): `imagen` (jpg/png/webp, hasta 5 MB),
+  `titular` (a nombre de quién sale, obligatorio) y `banco` (opcional). La API
+  revisa que la imagen tenga un QR (**422** en `imagen` si no) y la guarda en
+  privado, re-codificada.
+- `GET /negocios/{n}/qr-cobro` — la imagen (solo el dueño).
+- `DELETE /negocios/{n}/qr-cobro` — deja de recibir QR (**422** si tiene pedidos
+  esperando un pago con QR).
+- En `GET /negocios` (mis negocios) cada uno trae `qr_cobro: { titular, banco, actualizado_en } | null`.
+- En las tiendas y en la cotización viene `acepta_qr` (si es `false`, la app no ofrece QR).
 
-   Se puede llamar dos veces sin cobrar doble.
-4. **El negocio acepta recién con el pago hecho.** Mientras el pedido con QR no
-   está pagado:
-   - sus `acciones` son solo `["rechazado"]`;
-   - aceptarlo da **422**: "El cliente todavía no pagó con QR…".
+**El cliente paga** (pedido con `metodo_pago: "qr"`):
+1. El pedido trae `pago_qr` (al comprador y a la tienda, no al repartidor):
+   ```json
+   "pago_qr": {
+     "titular": "Sabor Cruceño SRL", "banco": "Banco de prueba",
+     "tiene_comprobante": false, "comprobante_subido_en": null,
+     "numero_operacion": null, "motivo_rechazo": null, "confirmado_en": null,
+     "comprobantes_enviados": 0, "maximo_comprobantes": 3,
+     "pagar_antes": "2026-12-05T18:10:00Z", "devuelto_en": null
+   }
+   ```
+2. `GET /pedidos/{id}/qr-cobro` — la imagen del QR de la tienda (comprador o tienda).
+3. Paga en la app de su banco y envía la captura:
+   `POST /pedidos/{id}/comprobante` (multipart): `imagen` y, si quiere,
+   `numero_operacion` (letras, números y guiones, hasta 40). `estado_pago` pasa a
+   **`en_revision`** y la tienda recibe "Revisa el pago del pedido #N".
+   - Hasta **3** comprobantes por pedido; el mismo comprobante (o el mismo número
+     de operación) no sirve para otro pedido (**422** en `comprobante`).
+   - `GET /pedidos/{id}/comprobante` — la imagen (comprador o tienda).
+4. Tiene **10 minutos** para pagar y enviar el comprobante (`pagar_antes`); si no,
+   el pedido se cancela solo ("No se pagó con QR a tiempo").
 
-   Después, el pedido sigue igual que uno en efectivo, y el repartidor no cobra nada.
-5. **Si se cancela o rechaza un pedido ya pagado,** `estado_pago` queda
-   `reembolsado` y el cliente recibe "Te devolvimos tu pago".
-6. **Un pedido cancelado ya no se puede pagar** (**422** en `pago`).
+**La tienda revisa** — `POST /negocios/{n}/pedidos/{p}/pago`:
+- `{ "llego": true }` → `estado_pago: pagado` y el pedido queda **aceptado**
+  (con QR se acepta así, no con `PUT …/estado`: mientras espera el pago sus
+  `acciones` no traen `confirmado`).
+- `{ "llego": false, "motivo": "No llegó a mi cuenta" }` → vuelve a `pendiente` con
+  `motivo_rechazo`, y el cliente puede enviar otro comprobante (si le quedan).
+- Tiene **15 minutos** desde que llega el comprobante; si no responde, el pedido
+  se rechaza solo ("La tienda no revisó el pago a tiempo") y queda por devolver.
+
+**Devoluciones.** Si se cancela o rechaza un pedido con el comprobante enviado o
+el pago confirmado, `estado_pago` pasa a **`por_devolver`** y la tienda debe
+devolver el dinero (el chat del pedido sigue abierto para coordinarlo):
+- `POST /negocios/{n}/pedidos/{p}/devolucion` `{ "devuelto": true }` → `reembolsado`
+  y el cliente recibe "Te devolvieron tu pago".
+- `{ "devuelto": false }` (el dinero nunca llegó) → `fallido`. Solo si la tienda
+  no había confirmado el pago (**422** "Ya confirmaste que este pago llegó…").
+
+| `estado_pago` | Significa |
+|---|---|
+| `pendiente` | Falta pagar (o la tienda rechazó el comprobante) |
+| `en_revision` | Comprobante enviado; la tienda lo revisa |
+| `pagado` | La tienda confirmó que le llegó |
+| `por_devolver` | Pedido cancelado con pago: la tienda tiene que devolverlo |
+| `reembolsado` | La tienda devolvió el pago |
+| `fallido` | La tienda dice que el pago no llegó |
 
 | `estado` | Texto en la app | Lo cambia |
 |---|---|---|

@@ -32,10 +32,13 @@ final class ChatPedido
         };
     }
 
-    /** Se puede escribir mientras el pedido está en curso. */
+    /**
+     * Se puede escribir mientras el pedido está en curso, y también si se
+     * canceló con un pago con QR por devolver (para acordar la devolución).
+     */
     public static function abierto(Pedido $pedido): bool
     {
-        return in_array($pedido->estado, Pedido::ESTADOS_ACTIVOS, true);
+        return in_array($pedido->estado, Pedido::ESTADOS_ACTIVOS, true) || $pedido->estado_pago === 'por_devolver';
     }
 
     /** @return array<string, int> rol => id de usuario de quienes participan hoy. */

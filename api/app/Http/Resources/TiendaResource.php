@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Negocio;
 use App\Support\Archivos;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -9,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Negocio tal como lo ve el cliente (sin NIT ni datos del dueño).
  *
- * @mixin \App\Models\Negocio
+ * @mixin Negocio
  */
 class TiendaResource extends JsonResource
 {
@@ -31,6 +32,8 @@ class TiendaResource extends JsonResource
             'latitud' => $this->latitud,
             'longitud' => $this->longitud,
             'abierto' => (bool) $this->abierto,
+            // Se le puede pagar con QR (subió el QR de cobro de su banco).
+            'acepta_qr' => filled($this->qr_cobro_url),
             'rating_promedio' => $this->rating_promedio,
             'total_resenas' => (int) $this->total_resenas,
             'tiempo_preparacion_min' => $this->tiempo_preparacion_min,

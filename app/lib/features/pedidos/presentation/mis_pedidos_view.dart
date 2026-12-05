@@ -126,11 +126,13 @@ class _TarjetaPedido extends ConsumerWidget {
                         children: [
                           EtiquetaEstado(pedido.estado),
                           AvisoChat(pedido.chatSinLeer, key: Key('aviso-chat-${pedido.id}')),
-                          if (pedido.estadoPago == 'reembolsado')
-                            Text(
-                              'Reembolsado',
-                              style: textos.bodySmall?.copyWith(color: c.primary, fontWeight: FontWeight.w700),
-                            ),
+                          // Pago con QR: en revisión, por devolver, devuelto…
+                          if (pedido.metodoPago == 'qr' && pedido.estadoPago != 'pagado')
+                            if (pedido.estadoPagoTexto case final texto?)
+                              Text(
+                                texto,
+                                style: textos.bodySmall?.copyWith(color: c.primary, fontWeight: FontWeight.w700),
+                              ),
                         ],
                       ),
                       if (!pedido.estado.terminado) ...[const SizedBox(height: AppEspacios.s), _Pasos(pedido.estado)],

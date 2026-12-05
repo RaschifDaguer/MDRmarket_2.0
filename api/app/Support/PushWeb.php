@@ -165,10 +165,13 @@ class PushWeb
         ];
     }
 
-    /** Pantalla de la app que se abre al tocar la notificación. */
-    private static function ruta(Notificacion $notificacion): string
+    /**
+     * Pantalla de la app que se abre al tocar la notificación (también en la
+     * lista de avisos). $pedido: el del aviso, si ya se buscó.
+     */
+    public static function ruta(Notificacion $notificacion, ?Pedido $pedido = null): string
     {
-        $pedido = $notificacion->pedido_id
+        $pedido ??= $notificacion->pedido_id
             ? Pedido::with('negocio:id,usuario_id')->find($notificacion->pedido_id, ['id', 'comprador_id', 'negocio_id', 'repartidor_id'])
             : null;
 

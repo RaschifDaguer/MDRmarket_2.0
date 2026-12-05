@@ -36,6 +36,7 @@ class Privacidad
         $contacto = (string) (config('app.correo_contacto') ?: config('mail.from.address'));
         $diasGps = (int) Configuracion::valor('dias_historial_gps', 30);
         $diasChat = (int) Configuracion::valor('dias_historial_chat', 90);
+        $diasComprobantes = (int) Configuracion::valor('dias_guardar_comprobantes', 30);
         $eliminar = url('/eliminar-cuenta');
         $terminos = url('/terminos');
 
@@ -56,12 +57,14 @@ class Privacidad
                     .'complemento y lugar de expedición, y tu contraseña cifrada (nadie puede leerla, ni nosotros).',
                     'De tus pedidos: los productos, los montos, la forma de pago (efectivo o QR), la dirección de entrega '
                     .'con su punto en el mapa, los mensajes del chat del pedido, tus calificaciones, los reportes que hagas '
-                    .'y los avisos que te enviamos. '
+                    .'y los avisos que te enviamos. Si pagas con QR, la foto del comprobante que envías y su número de '
+                    .'operación (si lo escribes). '
                     .'No guardamos datos de tarjetas.',
                     'Si eres comerciante: los datos de tu negocio (nombre, rubro, NIT si lo das, ubicación, horario, fotos '
                     .'y productos), las fotos de tu carnet (los dos lados), una selfie y los permisos de tu negocio '
                     .'(licencia de funcionamiento y, si corresponde, la autorización de expendio de bebidas o la '
-                    .'resolución del SEDES).',
+                    .'resolución del SEDES). Si recibes pagos con QR, la imagen del QR de cobro de tu banco y el nombre '
+                    .'a quien sale.',
                     'Si eres repartidor: tu vehículo (tipo, placa y RUAT si los necesita), fotos del vehículo, las fotos '
                     .'de tu carnet, una selfie, tu licencia de conducir y el SOAT si tu vehículo lo necesita.',
                     'Datos técnicos: la dirección IP de cada solicitud (para frenar ataques y abusos) y el nombre del '
@@ -108,6 +111,9 @@ class Privacidad
                     'El chat de cada pedido lo ven solo el cliente, la tienda y el repartidor que lo lleva (en el chat '
                     .'aparece tu nombre y la inicial de tu apellido). El equipo de MDR Market lo revisa solo si hay un '
                     .'reporte o un problema con ese pedido.',
+                    'Pago con QR: el comprobante que envías lo ven solo la tienda de ese pedido y, si hay un reclamo, los '
+                    .'administradores. El QR de cobro de una tienda se muestra solo a quien tiene que pagarle un pedido. '
+                    .'MDR Market no recibe el dinero ni ve tu cuenta de banco: el pago lo haces en la app de tu banco.',
                     'Las fotos de carnets, selfies, licencias y permisos son privadas: solo las ven los administradores '
                     .'de MDR Market dentro del panel, que pide contraseña y un código del celular.',
                     'Servicios que usamos para que la app funcione: Cloudflare (lleva las conexiones al servidor), los '
@@ -130,6 +136,9 @@ class Privacidad
                     .'personales y las fotos de tus documentos.',
                     'Los pedidos ya hechos se conservan sin tus datos personales, porque son el historial de ventas de los '
                     .'negocios.',
+                    "Las fotos de los comprobantes de pago con QR se borran solas {$diasComprobantes} días después de "
+                    .'que el pedido termina (si hay un pago por devolver, cuando se resuelve), y también al eliminar tu '
+                    .'cuenta.',
                     "Los mensajes del chat de los pedidos se borran solos después de {$diasChat} días, y también al "
                     .'eliminar tu cuenta.',
                 ],

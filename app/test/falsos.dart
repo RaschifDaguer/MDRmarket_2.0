@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mdrmarket/core/archivos/archivo_elegido.dart';
+import 'package:mdrmarket/core/archivos/guardar_imagen.dart';
 import 'package:mdrmarket/core/formato/formato.dart';
 import 'package:mdrmarket/core/maps/coordenada.dart';
 import 'package:mdrmarket/core/maps/mapas_repository.dart';
@@ -186,6 +187,16 @@ const negocioAprobado = Negocio(
   horarios: [Horario(diaSemana: 1, apertura: '08:00', cierre: '20:00')],
 );
 
+/// El mismo negocio, con su QR de cobro subido (recibe pagos con QR).
+const negocioConQr = Negocio(
+  id: 5,
+  nombre: 'Pollos Marta',
+  estado: EstadoNegocio.aprobado,
+  categoria: Categoria(id: 1, nombre: 'Alimentos y Bebidas'),
+  direccion: 'Av. Busch 1234',
+  qrCobro: QrCobro(titular: 'Marta Rojas', banco: 'Banco de prueba'),
+);
+
 const negocioEnRevision = Negocio(
   id: 5,
   nombre: 'Tienda Marta',
@@ -226,6 +237,7 @@ Pedido pedidoDeEjemplo({
   int chatSinLeer = 0,
   int chatMensajes = 0,
   bool? chatAbierto,
+  PagoQr? pagoQr,
 }) {
   return Pedido(
     chatSinLeer: chatSinLeer,
@@ -253,8 +265,16 @@ Pedido pedidoDeEjemplo({
     total: 73,
     metodoPago: metodoPago,
     estadoPago: estadoPago,
-    // El contenido del QR solo lo recibe el comprador.
-    pagoQr: metodoPago == 'qr' && !paraNegocio ? 'https://mdrmarket.test/pago-qr/QR-${'a' * 32}' : null,
+    // Pago con QR: lo ven el cliente y la tienda. Sin pagar, corre el plazo para pagar.
+    pagoQr:
+        pagoQr ??
+        (metodoPago == 'qr'
+            ? PagoQr(
+                titular: 'Marta Rojas',
+                banco: 'Banco de prueba',
+                pagarAntes: estadoPago == 'pendiente' ? DateTime.now().add(const Duration(minutes: 10)) : null,
+              )
+            : null),
     codigoEntrega: paraNegocio ? null : '4821',
     distanciaKm: 2.4,
     aceptarAntes: aceptarAntes,
@@ -376,9 +396,12 @@ class PedidosFalso extends PedidosRepository {
   @override
   Future<List<Direccion>> direcciones() async => [casa];
 
+  /// La tienda subió su QR de cobro (se le puede pagar con QR).
+  bool aceptaQr = true;
+
   @override
   Future<Cotizacion> cotizar(int negocioId, Coordenada destino, List<int> productos) async =>
-      const Cotizacion(costoEnvio: 5, tarifaServicio: 0, distanciaKm: 2.4, anillo: 3);
+      Cotizacion(costoEnvio: 5, tarifaServicio: 0, distanciaKm: 2.4, anillo: 3, aceptaQr: aceptaQr);
 
   @override
   Future<Pedido> crear(
@@ -411,16 +434,29 @@ class PedidosFalso extends PedidosRepository {
     return pedidoActual = pedidoDeEjemplo(acciones: const [EstadoPedido.cancelado], metodoPago: metodoPago);
   }
 
-  /// Veces que se tocó "Simular pago" (cobro con QR de prueba).
-  int pagosQr = 0;
+  /// Comprobantes de pago con QR enviados: (pedido, número de operación).
+  final comprobantes = <(int, String?)>[];
 
   @override
-  Future<Pedido> pagarQr(int id) async {
-    pagosQr++;
+  Future<Uint8List> qrCobro(int id) async => fotoDePrueba.bytes;
+
+  @override
+  Future<Uint8List> comprobante(int id) async => fotoDePrueba.bytes;
+
+  @override
+  Future<Pedido> enviarComprobante(int id, ArchivoElegido foto, {String? numeroOperacion}) async {
+    comprobantes.add((id, numeroOperacion));
     return pedidoActual = pedidoDeEjemplo(
       acciones: const [EstadoPedido.cancelado],
       metodoPago: 'qr',
-      estadoPago: 'pagado',
+      estadoPago: 'en_revision',
+      pagoQr: PagoQr(
+        titular: 'Marta Rojas',
+        tieneComprobante: true,
+        comprobanteSubido: DateTime.now(),
+        numeroOperacion: numeroOperacion,
+        enviados: comprobantes.length,
+      ),
     );
   }
 
@@ -609,6 +645,63 @@ class MiNegocioFalso extends MiNegocioRepository {
 
   /// Pedidos que muestra la lista (por defecto, uno listo sin repartidor).
   List<Pedido>? lista;
+
+  // ----- Pago con QR -----
+
+  /// Pagos revisados: (llegó, motivo).
+  final revisiones = <(bool, String?)>[];
+
+  /// Devoluciones marcadas: true = devuelto, false = el pago no llegó.
+  final devoluciones = <bool>[];
+
+  /// QR de cobro subidos: (titular, banco).
+  final qrGuardados = <(String, String?)>[];
+  int qrQuitados = 0;
+
+  @override
+  Future<Uint8List> qrCobro(int negocioId) async => fotoDePrueba.bytes;
+
+  @override
+  Future<Negocio> guardarQr(int negocioId, ArchivoElegido imagen, {required String titular, String? banco}) async {
+    qrGuardados.add((titular, banco));
+    return negocioConQr;
+  }
+
+  @override
+  Future<Negocio> quitarQr(int negocioId) async {
+    qrQuitados++;
+    return negocioAprobado;
+  }
+
+  @override
+  Future<Pedido> revisarPago(int negocioId, int pedidoId, {required bool llego, String? motivo}) async {
+    revisiones.add((llego, motivo));
+    return pedidoMostrado = llego
+        ? pedidoDeEjemplo(
+            paraNegocio: true,
+            estado: EstadoPedido.confirmado,
+            metodoPago: 'qr',
+            estadoPago: 'pagado',
+            acciones: const [EstadoPedido.preparando],
+          )
+        : pedidoDeEjemplo(
+            paraNegocio: true,
+            metodoPago: 'qr',
+            acciones: const [EstadoPedido.rechazado],
+            pagoQr: PagoQr(titular: 'Marta Rojas', motivoRechazo: motivo, enviados: 1),
+          );
+  }
+
+  @override
+  Future<Pedido> devolucion(int negocioId, int pedidoId, {required bool devuelto}) async {
+    devoluciones.add(devuelto);
+    return pedidoMostrado = pedidoDeEjemplo(
+      paraNegocio: true,
+      estado: EstadoPedido.cancelado,
+      metodoPago: 'qr',
+      estadoPago: devuelto ? 'reembolsado' : 'fallido',
+    );
+  }
 
   /// Productos marcados como alistados: (línea, alistado).
   final marcados = <(int, bool)>[];
@@ -974,7 +1067,13 @@ List overridesFalsos({
   /// Otra sesión (ej. sin nadie conectado o que se pueda cerrar) en vez de [SesionFalsa].
   AuthController Function()? sesion,
   ChatFalso? chat,
+
+  /// Guardar una imagen en la galería (el QR de la tienda). Por defecto, sin hacer nada.
+  GuardarImagen? guardarImagen,
 }) => [
+  guardarImagenProvider.overrideWithValue(guardarImagen ?? (_, _) async => 'QR guardado en tu galería'),
+  // Elegir la captura de un comprobante o del QR (sin galería).
+  elegirCapturaProvider.overrideWithValue(() async => fotoDePrueba),
   chatRepositoryProvider.overrideWithValue(chat ?? ChatFalso()),
   repartidorRepositoryProvider.overrideWithValue(repartidor ?? RepartidorFalso()),
   if (perfil != null) perfilRepositoryProvider.overrideWithValue(perfil),

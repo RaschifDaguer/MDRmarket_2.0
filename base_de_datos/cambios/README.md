@@ -51,6 +51,7 @@ base va **antes** que el código.
 | `2026-11-30_vencimientos_y_bitacora.sql` | Sí, 30-nov-2026 |
 | `2026-12-05_notificaciones_push_web.sql` | No |
 | `2026-12-05_chat_del_pedido.sql` | No |
+| `2026-12-05_pago_qr_con_comprobante.sql` | No |
 
 Hasta el 30-nov-2026 estos archivos estaban en el repositorio
 `MDRmarket_2.0_docker`, que se usaba cuando la base estaba en Aiven.

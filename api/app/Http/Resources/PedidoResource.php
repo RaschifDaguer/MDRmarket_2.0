@@ -7,8 +7,8 @@ use App\Models\Pedido;
 use App\Models\Resena;
 use App\Support\Archivos;
 use App\Support\ChatPedido;
-use App\Support\CobroQr;
 use App\Support\FlujoPedido;
+use App\Support\PagoQr;
 use App\Support\RepartidoresCerca;
 use App\Support\VencimientoPedidos;
 use Illuminate\Http\Request;
@@ -66,6 +66,7 @@ class PedidoResource extends JsonResource
                 fn () => RepartidoresCerca::contar($this->resource)
             ),
             // Al negocio, en un pedido nuevo: hasta cuándo puede aceptarlo (cuenta regresiva).
+            // Con QR: hasta cuándo puede revisar el comprobante (null si todavía no llegó).
             'aceptar_antes' => $this->when($rol === 'comerciante' && $this->estado === 'pendiente',
                 fn () => VencimientoPedidos::aceptarAntes($this->resource)),
             // Tamaño de vehículo que necesita: Liviano, Mediano o Grande.
@@ -90,11 +91,25 @@ class PedidoResource extends JsonResource
             'ahorro' => $this->when($detalle, fn () => number_format($this->items->sum(
                 fn ($i) => $i->precio_original !== null ? max(0, ((float) $i->precio_original - (float) $i->precio_unitario) * $i->cantidad) : 0
             ), 2, '.', '')),
+            // pendiente | en_revision | pagado | por_devolver | reembolsado | fallido (ver PagoQr)
             'estado_pago' => $this->estado_pago,
-            // Cobro con QR (simulado): solo el comprador recibe el contenido del QR para pagarlo.
-            'pago_qr' => $this->when($esComprador && $this->metodo_pago === 'qr' && $this->referencia_pago !== null, fn () => [
-                'referencia' => $this->referencia_pago,
-                'contenido' => CobroQr::contenido($this->resource),
+            // Pago con QR (al cliente y a la tienda; el repartidor solo sabe que no cobra).
+            // Las fotos se piden aparte: GET pedidos/{id}/qr-cobro y pedidos/{id}/comprobante.
+            'pago_qr' => $this->when($this->metodo_pago === 'qr' && $rol !== 'repartidor', fn () => [
+                // A nombre de quién sale el QR: el cliente lo compara con lo que muestra su banco.
+                'titular' => $this->relationLoaded('negocio') ? $this->negocio->qr_cobro_titular : null,
+                'banco' => $this->relationLoaded('negocio') ? $this->negocio->qr_cobro_banco : null,
+                'tiene_comprobante' => $this->comprobante_url !== null,
+                'comprobante_subido_en' => $this->comprobante_subido_en,
+                'numero_operacion' => $this->referencia_pago,
+                'motivo_rechazo' => $this->pago_motivo_rechazo,
+                // La tienda confirmó que le llegó (si se cancela, solo puede marcarlo como devuelto).
+                'confirmado_en' => $this->pagado_en,
+                'comprobantes_enviados' => (int) $this->comprobantes_enviados,
+                'maximo_comprobantes' => PagoQr::MAX_COMPROBANTES,
+                // Al cliente: hasta cuándo tiene para pagar y enviar el comprobante.
+                'pagar_antes' => VencimientoPedidos::pagarAntes($this->resource),
+                'devuelto_en' => $this->devuelto_en,
             ]),
             // El PIN lo da el cliente al recibir: solo lo ve él.
             'codigo_entrega' => $this->when($esComprador, $this->codigo_entrega),

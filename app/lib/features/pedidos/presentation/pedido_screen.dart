@@ -50,6 +50,84 @@ class _PedidoScreenState extends ConsumerState<PedidoScreen> {
     super.dispose();
   }
 
+  /// Cómo va el pago con QR (nada si ya está pagado y el pedido sigue su curso).
+  List<Widget> _pagoQr(BuildContext context, Pedido p) {
+    final textos = Theme.of(context).textTheme;
+    final c = Theme.of(context).colorScheme;
+    final pago = p.pagoQr!;
+    final monto = Formato.bs(p.total);
+    final (clave, titulo, detalle, boton) = switch (p) {
+      _ when p.faltaPagarQr => (
+        'falta-pagar-qr',
+        pago.motivoRechazo == null ? 'Falta pagar $monto con QR' : 'La tienda no confirmó tu pago',
+        pago.motivoRechazo ?? 'Paga con el QR de la tienda y envía el comprobante: la tienda aceptará tu pedido.',
+        'Pagar con QR',
+      ),
+      _ when p.pagoEnRevision => (
+        'pago-revisando',
+        'La tienda está revisando tu pago',
+        'Te avisaremos cuando confirme que le llegaron $monto.',
+        'Ver mi comprobante',
+      ),
+      _ when p.pagoPorDevolver => (
+        'pago-por-devolver',
+        'La tienda debe devolverte $monto',
+        'El pedido se canceló con tu pago enviado. Te avisaremos cuando lo marque como devuelto.',
+        null,
+      ),
+      _ when p.estadoPago == 'reembolsado' => (
+        'pago-devuelto',
+        'Te devolvieron tu pago',
+        'La tienda dice que te devolvió $monto. Si no te llegó, usa «Hubo un problema».',
+        null,
+      ),
+      _ when p.estadoPago == 'fallido' => (
+        'pago-no-llego',
+        'La tienda dice que tu pago no llegó',
+        'Si pagaste $monto, repórtalo con tu comprobante.',
+        null,
+      ),
+      _ => (null, '', '', null),
+    };
+    if (clave == null) return const [];
+    return [
+      const SizedBox(height: AppEspacios.m),
+      Card(
+        key: Key(clave),
+        color: c.tertiaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(AppEspacios.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(titulo, style: textos.titleSmall?.copyWith(color: c.onTertiaryContainer)),
+              Text(detalle, style: textos.bodySmall?.copyWith(color: c.onTertiaryContainer)),
+              if (boton != null) ...[
+                const SizedBox(height: AppEspacios.s),
+                FilledButton.icon(
+                  key: const Key('pagar-qr'),
+                  onPressed: () => context.push('/pedido/${p.id}/pagar-qr'),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: Text(boton),
+                ),
+              ],
+              // Cancelado con el pago: puede reportarlo aunque no se haya entregado.
+              if (p.estadoPago == 'fallido' || p.estadoPago == 'reembolsado') ...[
+                const SizedBox(height: AppEspacios.s),
+                OutlinedButton.icon(
+                  key: const Key('reportar-pago'),
+                  onPressed: () => mostrarReportar(context, p),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('Hubo un problema'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   Future<void> _cancelar() async {
     final confirmar = await showDialog<bool>(
       context: context,
@@ -211,37 +289,8 @@ class _PedidoScreenState extends ConsumerState<PedidoScreen> {
                     ],
                   ),
                 ),
-                // Con QR y todavía sin pagar: el negocio espera el pago para aceptarlo.
-                if (p.esperandoPagoQr && p.pagoQr != null) ...[
-                  const SizedBox(height: AppEspacios.m),
-                  Card(
-                    key: const Key('falta-pagar-qr'),
-                    color: c.tertiaryContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppEspacios.m),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Falta pagar ${Formato.bs(p.total)} con QR',
-                            style: textos.titleSmall?.copyWith(color: c.onTertiaryContainer),
-                          ),
-                          Text(
-                            'El negocio aceptará tu pedido cuando esté pagado.',
-                            style: textos.bodySmall?.copyWith(color: c.onTertiaryContainer),
-                          ),
-                          const SizedBox(height: AppEspacios.s),
-                          FilledButton.icon(
-                            key: const Key('pagar-qr'),
-                            onPressed: () => context.push('/pedido/${p.id}/pagar-qr'),
-                            icon: const Icon(Icons.qr_code_2),
-                            label: const Text('Pagar con QR'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                // Pago con QR: falta pagar, la tienda lo revisa o hay que devolverlo.
+                if (p.metodoPago == 'qr' && p.pagoQr != null) ..._pagoQr(context, p),
                 // Efectivo: con cuánto paga y su cambio (el repartidor lo ve igual).
                 if (p.pagaCon != null && !p.estado.terminado) ...[
                   const SizedBox(height: AppEspacios.m),

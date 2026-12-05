@@ -7,9 +7,13 @@ FROM php:8.3.36-apache
 # Para reconocer (y limpiar) las imágenes de este proyecto en un servidor compartido.
 LABEL proyecto=mdrmarket
 
+# gd (con JPG y WEBP) y exif: para el pago con QR, leer el QR de cobro de la
+# tienda y volver a dibujar las fotos de los comprobantes (ver App\Support\PagoQr).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev \
-    && docker-php-ext-install pdo_mysql zip intl opcache \
+       libpng-dev libjpeg62-turbo-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql zip intl opcache gd exif \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 

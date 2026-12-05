@@ -24,9 +24,9 @@ use Illuminate\Validation\ValidationException;
  * el PIN). Antes de recogerlo puede soltarlo y vuelve a quedar disponible.
  *
  * El "sistema" (tarea automática, ver VencimientoPedidos) rechaza el pedido
- * nuevo que el negocio no respondió a tiempo, cancela el que el cliente no
- * pagó con QR a tiempo y cancela el "listo" que ningún repartidor tomó. El
- * admin puede cancelar a mano antes de que llegue.
+ * nuevo que el negocio no respondió a tiempo (o cuyo pago con QR no revisó),
+ * cancela el que el cliente no pagó con QR a tiempo y cancela el "listo" que
+ * ningún repartidor tomó. El admin puede cancelar a mano antes de que llegue.
  * Al entregar, la base (trg_pedido_au) registra la venta; al cancelar o
  * rechazar, devuelve el stock.
  */
@@ -68,8 +68,8 @@ class FlujoPedido
         $siguientes = self::PERMITIDOS[$rol][$pedido->estado] ?? [];
 
         return match (true) {
-            // Con QR: el negocio lo acepta recién cuando el cliente pagó (ver CobroQr).
-            $rol === 'comerciante' && $pedido->estado === 'pendiente' && CobroQr::esperandoPago($pedido) => array_values(array_diff($siguientes, ['confirmado'])),
+            // Con QR: el negocio lo acepta confirmando el pago (ver PagoQr::revisar), no con este botón.
+            $rol === 'comerciante' && $pedido->estado === 'pendiente' && PagoQr::esperandoPago($pedido) => array_values(array_diff($siguientes, ['confirmado'])),
             // Ya lo tomó un repartidor (va a buscarlo): ni el negocio ni el sistema lo tocan.
             in_array($rol, ['comerciante', 'sistema'], true) && $pedido->repartidor_id !== null => [],
             // El repartidor solo mueve los pedidos que aceptó.
@@ -91,15 +91,18 @@ class FlujoPedido
                 throw ValidationException::withMessages(['estado' => 'Este pedido ya no está a tu cargo.']);
             }
 
-            // El sistema cancela un pedido nuevo solo si sigue sin pagar: si el
-            // cliente pagó justo antes, ya no se cancela.
-            if ($rol === 'sistema' && $anterior === 'pendiente' && $nuevo === 'cancelado' && ! CobroQr::esperandoPago($pedido)) {
-                throw ValidationException::withMessages(['estado' => 'El cliente ya pagó este pedido.']);
+            // El sistema cancela un pedido nuevo por falta de pago solo si sigue
+            // sin pagar: si el cliente envió el comprobante justo antes, ya no.
+            if ($rol === 'sistema' && $anterior === 'pendiente' && $nuevo === 'cancelado'
+                && ! ($pedido->metodo_pago === 'qr' && $pedido->estado_pago === 'pendiente')) {
+                throw ValidationException::withMessages(['estado' => 'El cliente ya envió el pago de este pedido.']);
             }
 
-            if ($nuevo === 'confirmado' && CobroQr::esperandoPago($pedido)) {
+            if ($nuevo === 'confirmado' && PagoQr::esperandoPago($pedido)) {
                 throw ValidationException::withMessages([
-                    'estado' => 'El cliente todavía no pagó con QR. Podrás aceptarlo cuando pague.',
+                    'estado' => $pedido->estado_pago === 'en_revision'
+                        ? 'Revisa el comprobante del cliente: al confirmar el pago, el pedido queda aceptado.'
+                        : 'El cliente todavía no pagó con QR. Podrás aceptarlo cuando envíe el comprobante.',
                 ]);
             }
 
@@ -126,19 +129,19 @@ class FlujoPedido
                 ],
                 default => null,
             };
-            // Ya lo había pagado con QR: se le devuelve (simulado, como el cobro).
+            // Ya había pagado con QR (o enviado el comprobante): la tienda tiene
+            // que devolverle el dinero y marcarlo en la app (ver PagoQr::devolucion).
             $devolver = in_array($nuevo, ['cancelado', 'rechazado'], true)
-                && $pedido->metodo_pago === 'qr' && $pedido->estado_pago === 'pagado';
+                && $pedido->metodo_pago === 'qr' && in_array($pedido->estado_pago, ['en_revision', 'pagado'], true);
             if ($devolver) {
-                $cambios['estado_pago'] = 'reembolsado';
+                $cambios['estado_pago'] = 'por_devolver';
             }
             $pedido->forceFill($cambios)->save();
             $pedido->registrarEstado($anterior, $nuevo, $quien?->id, $rol, $motivo);
 
             self::avisar($pedido, $nuevo, $rol);
             if ($devolver) {
-                Notificacion::avisar($pedido->comprador_id, 'pago_devuelto', 'Te devolvimos tu pago',
-                    'Bs '.number_format((float) $pedido->total, 2)." del pedido #{$pedido->id} (pago con QR).", $pedido->id);
+                PagoQr::avisarDevolucion($pedido);
             }
 
             return $pedido->refresh();
@@ -234,7 +237,9 @@ class FlujoPedido
             'rechazado' => 'El negocio no pudo aceptar tu pedido',
         ];
         Notificacion::avisar($pedido->comprador_id, 'pedido_'.$nuevo,
-            $titulos[$nuevo] ?? 'Tu pedido cambió de estado', $pedido->motivo_cancelacion, $pedido->id);
+            $titulos[$nuevo] ?? 'Tu pedido cambió de estado',
+            $nuevo === 'confirmado' && $pedido->metodo_pago === 'qr' ? 'Recibió tu pago con QR.' : $pedido->motivo_cancelacion,
+            $pedido->id);
 
         // Lo resolvió solo el sistema: el negocio también se entera, y por qué.
         if ($rol === 'sistema') {

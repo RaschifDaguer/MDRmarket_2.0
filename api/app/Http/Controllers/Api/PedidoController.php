@@ -10,9 +10,9 @@ use App\Models\Negocio;
 use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\Producto;
-use App\Support\CobroQr;
 use App\Support\Envio;
 use App\Support\FlujoPedido;
+use App\Support\PagoQr;
 use App\Support\PermisosNegocio;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,7 +46,10 @@ class PedidoController extends Controller
         return response()->json(Envio::cotizar(
             $negocio, (float) $datos['latitud'], (float) $datos['longitud'],
             $this->categoriaVehiculo(collect($datos['productos'] ?? []))
-        ));
+        ) + [
+            // Para el checkout: solo se ofrece pagar con QR si la tienda subió su QR de cobro.
+            'acepta_qr' => PagoQr::aceptaQr($negocio),
+        ]);
     }
 
     /**
@@ -63,7 +66,7 @@ class PedidoController extends Controller
             'latitud' => ['required_without:direccion_id', 'nullable', 'numeric', 'between:-90,90'],
             'longitud' => ['required_without:direccion_id', 'nullable', 'numeric', 'between:-180,180'],
             'notas' => ['nullable', 'string', 'max:500'],
-            // Solo efectivo (al recibir) o QR (simulado, ver CobroQr). Sin tarjeta ni transferencia.
+            // Solo efectivo (al recibir) o QR de la tienda (ver PagoQr). Sin tarjeta ni transferencia.
             'metodo_pago' => ['required', Rule::in(['efectivo', 'qr'])],
             // Efectivo: con cuánto paga (para que el repartidor lleve cambio). Opcional.
             'paga_con' => ['nullable', 'numeric', 'min:0', 'max:100000', 'prohibited_unless:metodo_pago,efectivo'],
@@ -88,6 +91,12 @@ class PedidoController extends Controller
         $negocio = $this->negocioDisponible((int) $datos['negocio_id']);
         if ((int) $negocio->usuario_id === (int) $usuario->id) {
             throw ValidationException::withMessages(['negocio_id' => 'No puedes hacer pedidos a tu propio negocio.']);
+        }
+        // Con QR se le paga directo a la tienda: tiene que haber subido su QR de cobro.
+        if ($datos['metodo_pago'] === 'qr' && ! PagoQr::aceptaQr($negocio)) {
+            throw ValidationException::withMessages([
+                'metodo_pago' => 'Esta tienda todavía no recibe pagos con QR. Elige pagar en efectivo.',
+            ]);
         }
 
         // Contra pedidos falsos en masa: pocos pedidos esperando respuesta a la vez.
@@ -166,8 +175,6 @@ class PedidoController extends Controller
                 'comision_plataforma' => round($subtotal * $comisionPct / 100, 2),
                 'metodo_pago' => $datos['metodo_pago'],
                 'paga_con' => $datos['paga_con'] ?? null,
-                // Con QR: la referencia del cobro (va dentro del QR que muestra la app).
-                'referencia_pago' => $datos['metodo_pago'] === 'qr' ? CobroQr::nuevaReferencia() : null,
                 'codigo_entrega' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),
                 'distancia_km' => $envio['distancia_km'],
                 'tiempo_estimado_min' => $negocio->tiempo_preparacion_min,
@@ -232,17 +239,6 @@ class PedidoController extends Controller
         $pedido = FlujoPedido::cambiar($pedido, 'cancelado', $request->user(), 'cliente', $motivo);
 
         return new PedidoResource($this->conDetalle($pedido));
-    }
-
-    /**
-     * POST /api/pedidos/{pedido}/pago-qr — "Simular pago" desde la app: procesa
-     * el cobro con QR como si el banco lo hubiera confirmado (ver CobroQr).
-     */
-    public function pagarQr(Request $request, Pedido $pedido): PedidoResource
-    {
-        abort_unless((int) $pedido->comprador_id === (int) $request->user()->id, 404);
-
-        return new PedidoResource($this->conDetalle(CobroQr::procesar($pedido)));
     }
 
     /** refresh(): estado, total y fechas los pone la base al guardar. */

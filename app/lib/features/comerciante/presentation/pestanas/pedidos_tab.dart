@@ -283,14 +283,27 @@ class _TarjetaPedidoNegocioState extends ConsumerState<_TarjetaPedidoNegocio> {
                   const Divider(height: AppEspacios.l),
                   EstadoReparto(pedido: pedido, compacto: true),
                 ],
-                if (pedido.esperandoPagoQr)
+                // Pago con QR: revisar el comprobante, esperar el pago o devolverlo.
+                if (switch (pedido) {
+                      _ when pedido.pagoEnRevision => ('Revisa el pago con QR', c.primary),
+                      _ when pedido.faltaPagarQr => ('Esperando el pago con QR', c.tertiary),
+                      _ when pedido.pagoPorDevolver => ('Devuelve el pago al cliente', c.error),
+                      _ => null,
+                    }
+                    case (final texto, final color))
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Row(
+                      key: Key('pago-qr-${pedido.id}'),
                       children: [
-                        Icon(Icons.qr_code_2, size: 16, color: c.tertiary),
+                        Icon(Icons.qr_code_2, size: 16, color: color),
                         const SizedBox(width: 4),
-                        Text('Esperando el pago con QR', style: textos.bodySmall?.copyWith(color: c.tertiary)),
+                        Flexible(
+                          child: Text(
+                            texto,
+                            style: textos.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+                          ),
+                        ),
                       ],
                     ),
                   ),

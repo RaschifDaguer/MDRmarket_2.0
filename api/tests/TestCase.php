@@ -8,8 +8,13 @@ use App\Models\Producto;
 use App\Models\Repartidor;
 use App\Models\Usuario;
 use App\Support\FlujoPedido;
+use App\Support\PagoQr;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
 /**
@@ -107,8 +112,12 @@ abstract class TestCase extends BaseTestCase
     protected function entregarPedido(Pedido $pedido, ?Usuario $repartidor = null): Pedido
     {
         $negocio = $pedido->negocio;
+        // Los pasos que ya dio (ej. con QR queda "confirmado" al confirmar el pago) se saltan.
+        $orden = ['pendiente', 'confirmado', 'preparando', 'listo'];
         foreach (['confirmado', 'preparando', 'listo'] as $estado) {
-            $pedido = FlujoPedido::cambiar($pedido, $estado, $negocio->usuario, 'comerciante');
+            if (array_search($estado, $orden, true) > array_search($pedido->refresh()->estado, $orden, true)) {
+                $pedido = FlujoPedido::cambiar($pedido, $estado, $negocio->usuario, 'comerciante');
+            }
         }
         $repartidor ??= $this->crearRepartidor(placa: 'E-'.$pedido->id);
         $perfil = Repartidor::find($repartidor->id);
@@ -118,6 +127,79 @@ abstract class TestCase extends BaseTestCase
         }
 
         return $pedido;
+    }
+
+    // ---------- Pago con QR (ver App\Support\PagoQr) ----------
+
+    /** El negocio ya subió su QR de cobro (solo los datos: la imagen no se guarda). */
+    protected function darQrDeCobro(Negocio $negocio): Negocio
+    {
+        $negocio->forceFill([
+            'qr_cobro_url' => 'cobros/negocio-'.$negocio->id.'/prueba.png',
+            'qr_cobro_titular' => 'Juan Pérez',
+            'qr_cobro_banco' => 'Banco de prueba',
+            'qr_cobro_actualizado_en' => now(),
+        ])->save();
+
+        return $negocio;
+    }
+
+    /** El cliente envió el comprobante (directo en la base, sin la foto). */
+    protected function comprobanteEnviado(Pedido $pedido): Pedido
+    {
+        $pedido->forceFill([
+            'estado_pago' => 'en_revision',
+            'comprobante_subido_en' => now(),
+            'comprobantes_enviados' => $pedido->comprobantes_enviados + 1,
+        ])->save();
+
+        return $pedido->refresh();
+    }
+
+    /** Pedido con QR pagado: el cliente envió el comprobante y la tienda confirmó (queda aceptado). */
+    protected function pagarConQr(Pedido $pedido): Pedido
+    {
+        return PagoQr::revisar($this->comprobanteEnviado($pedido), $pedido->negocio->usuario, true);
+    }
+
+    /** PNG con un código QR de verdad, dentro de una "captura" como la que da la app de un banco. */
+    protected function imagenConQr(string $texto = '0002010102122637BO.COM.BANCO.QR0110123456789'): UploadedFile
+    {
+        $opciones = new QROptions([
+            'outputType' => QROutputInterface::GDIMAGE_PNG,
+            'outputBase64' => false,
+            'scale' => 6,
+            'imageTransparent' => false,
+        ]);
+        $qr = imagecreatefromstring((new QRCode($opciones))->render($texto));
+        $captura = imagecreatetruecolor(720, 1280);
+        imagefill($captura, 0, 0, imagecolorallocate($captura, 0, 90, 160));
+        imagefilledrectangle($captura, 60, 260, 660, 980, imagecolorallocate($captura, 255, 255, 255));
+        imagecopyresampled($captura, $qr, 110, 310, 0, 0, 500, 500, imagesx($qr), imagesy($qr));
+        imagestring($captura, 5, 200, 880, 'Juan Perez - Banco de prueba', imagecolorallocate($captura, 0, 0, 0));
+
+        return UploadedFile::fake()->createWithContent('mi-qr.png', $this->png($captura));
+    }
+
+    /** JPG que hace de captura de un comprobante (distinto según $texto: no se repite el mismo archivo). */
+    protected function imagenComprobante(string $texto = 'Transferencia exitosa'): UploadedFile
+    {
+        $foto = imagecreatetruecolor(540, 960);
+        imagefill($foto, 0, 0, imagecolorallocate($foto, 245, 245, 245));
+        imagestring($foto, 5, 40, 200, $texto, imagecolorallocate($foto, 0, 120, 60));
+        imagestring($foto, 5, 40, 240, 'Bs 25.00 - '.Str::random(8), imagecolorallocate($foto, 0, 0, 0));
+        ob_start();
+        imagejpeg($foto, null, 90);
+
+        return UploadedFile::fake()->createWithContent('comprobante.jpg', (string) ob_get_clean());
+    }
+
+    protected function png(\GdImage $imagen): string
+    {
+        ob_start();
+        imagepng($imagen);
+
+        return (string) ob_get_clean();
     }
 
     /** Producto en una subcategoría de Alimentos (101). */
