@@ -35,6 +35,7 @@ class Privacidad
         // Nunca vacío: si no hay correo de contacto, el mismo que envía los correos.
         $contacto = (string) (config('app.correo_contacto') ?: config('mail.from.address'));
         $diasGps = (int) Configuracion::valor('dias_historial_gps', 30);
+        $diasChat = (int) Configuracion::valor('dias_historial_chat', 90);
         $eliminar = url('/eliminar-cuenta');
         $terminos = url('/terminos');
 
@@ -54,7 +55,8 @@ class Privacidad
                     'De tu cuenta: nombre, apellido, correo, teléfono (si lo das), número de carnet de identidad con su '
                     .'complemento y lugar de expedición, y tu contraseña cifrada (nadie puede leerla, ni nosotros).',
                     'De tus pedidos: los productos, los montos, la forma de pago (efectivo o QR), la dirección de entrega '
-                    .'con su punto en el mapa, tus calificaciones, los reportes que hagas y los avisos que te enviamos. '
+                    .'con su punto en el mapa, los mensajes del chat del pedido, tus calificaciones, los reportes que hagas '
+                    .'y los avisos que te enviamos. '
                     .'No guardamos datos de tarjetas.',
                     'Si eres comerciante: los datos de tu negocio (nombre, rubro, NIT si lo das, ubicación, horario, fotos '
                     .'y productos), las fotos de tu carnet (los dos lados), una selfie y los permisos de tu negocio '
@@ -103,6 +105,9 @@ class Privacidad
                     .'para ese pedido.',
                     'El cliente ve el nombre del repartidor, su vehículo y su placa, y su ubicación solo mientras lleva el '
                     .'pedido.',
+                    'El chat de cada pedido lo ven solo el cliente, la tienda y el repartidor que lo lleva (en el chat '
+                    .'aparece tu nombre y la inicial de tu apellido). El equipo de MDR Market lo revisa solo si hay un '
+                    .'reporte o un problema con ese pedido.',
                     'Las fotos de carnets, selfies, licencias y permisos son privadas: solo las ven los administradores '
                     .'de MDR Market dentro del panel, que pide contraseña y un código del celular.',
                     'Servicios que usamos para que la app funcione: Cloudflare (lleva las conexiones al servidor), los '
@@ -125,6 +130,8 @@ class Privacidad
                     .'personales y las fotos de tus documentos.',
                     'Los pedidos ya hechos se conservan sin tus datos personales, porque son el historial de ventas de los '
                     .'negocios.',
+                    "Los mensajes del chat de los pedidos se borran solos después de {$diasChat} días, y también al "
+                    .'eliminar tu cuenta.',
                 ],
             ],
             [

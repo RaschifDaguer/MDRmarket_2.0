@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -115,6 +116,30 @@ class Pedido extends Model
     public function historial(): HasMany
     {
         return $this->hasMany(PedidoEstadoHistorial::class)->orderBy('id');
+    }
+
+    /** Chat del pedido (ver App\Support\ChatPedido). */
+    public function mensajes(): HasMany
+    {
+        return $this->hasMany(MensajePedido::class)->orderBy('id');
+    }
+
+    /**
+     * Agrega `chat_sin_leer`: mensajes de los demás que ese usuario todavía no
+     * leyó. En la misma consulta, para no hacer una por pedido en las listas.
+     */
+    public function scopeConChatSinLeer(Builder $query, int $usuarioId): void
+    {
+        $query->addSelect(['chat_sin_leer' => MensajePedido::query()
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('mensaje_pedido.pedido_id', 'pedido.id')
+            ->where('mensaje_pedido.usuario_id', '<>', $usuarioId)
+            ->whereRaw(
+                'mensaje_pedido.id > COALESCE((SELECT cl.ultimo_leido_id FROM chat_lectura cl'
+                .' WHERE cl.pedido_id = mensaje_pedido.pedido_id AND cl.usuario_id = ?), 0)',
+                [$usuarioId]
+            ),
+        ]);
     }
 
     /** Guarda el cambio de estado en el historial (quién y con qué rol). */

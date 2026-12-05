@@ -75,29 +75,11 @@ class PushWeb
     }
 
     /**
-     * Manda el aviso a todos los navegadores donde la persona activó las
-     * notificaciones. Los que el servicio dice que ya no existen se borran.
-     * Devuelve a cuántos llegó.
+     * Manda la notificación a todos los navegadores donde la persona activó
+     * los avisos (ver enviarA). Devuelve a cuántos llegó.
      */
     public static function enviar(Notificacion $notificacion): int
     {
-        if (! self::activo()) {
-            return 0;
-        }
-
-        $dispositivos = Dispositivo::where('usuario_id', $notificacion->usuario_id)
-            ->where('plataforma', 'web')
-            ->whereNotNull('clave_p256dh')
-            ->whereNotNull('clave_auth')
-            ->get()
-            ->filter(fn (Dispositivo $d) => self::endpointPermitido($d->token))
-            ->keyBy('token');
-        if ($dispositivos->isEmpty()) {
-            return 0;
-        }
-
-        $cliente = self::cliente();
-        $mensaje = json_encode(self::mensaje($notificacion), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $urgente = $notificacion->tipo === 'pedido_nuevo';
         $opciones = [
             // Un pedido nuevo se rechaza solo si la tienda no responde a tiempo:
@@ -109,6 +91,35 @@ class PushWeb
             // Si hay varios avisos del mismo pedido sin entregar, solo llega el último.
             $opciones['topic'] = 'pedido'.$notificacion->pedido_id;
         }
+
+        return self::enviarA((int) $notificacion->usuario_id, self::mensaje($notificacion), $opciones);
+    }
+
+    /**
+     * Manda un aviso ya armado (titulo, cuerpo, ruta, tag…, ver mensaje()) a
+     * todos los navegadores donde el usuario activó las notificaciones. Los
+     * que el servicio dice que ya no existen se borran. $opciones: TTL,
+     * urgency y topic de Web Push. Devuelve a cuántos llegó.
+     */
+    public static function enviarA(int $usuarioId, array $mensaje, array $opciones = []): int
+    {
+        if (! self::activo()) {
+            return 0;
+        }
+
+        $dispositivos = Dispositivo::where('usuario_id', $usuarioId)
+            ->where('plataforma', 'web')
+            ->whereNotNull('clave_p256dh')
+            ->whereNotNull('clave_auth')
+            ->get()
+            ->filter(fn (Dispositivo $d) => self::endpointPermitido($d->token))
+            ->keyBy('token');
+        if ($dispositivos->isEmpty()) {
+            return 0;
+        }
+
+        $cliente = self::cliente();
+        $mensaje = json_encode($mensaje, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         foreach ($dispositivos as $dispositivo) {
             $cliente->queueNotification(Subscription::create([

@@ -108,6 +108,13 @@ class AppServiceProvider extends ServiceProvider
         // Guardar o cambiar datos (direcciones, productos, estados, reseñas…).
         RateLimiter::for('escritura', fn (Request $request) => Limit::perMinute(40)->by($quien($request)));
 
+        // Mensajes del chat de un pedido: alcanza para conversar, no para llenar
+        // el celular de los demás de notificaciones.
+        RateLimiter::for('chat', fn (Request $request) => [
+            Limit::perMinute(20)->by('min:'.$quien($request)),
+            Limit::perDay(500)->by('dia:'.$quien($request)),
+        ]);
+
         // Rutas por las calles y direcciones del mapa: usan servicios gratis de
         // OpenStreetMap que piden un uso moderado (la app solo recalcula la ruta
         // si el repartidor se sale de ella, y la dirección al marcar un punto).

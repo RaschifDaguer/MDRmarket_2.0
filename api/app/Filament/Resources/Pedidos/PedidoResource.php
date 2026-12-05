@@ -30,6 +30,8 @@ class PedidoResource extends Resource
     /** Cómo se muestra el método de pago (tarjeta y transferencia solo en pedidos antiguos). */
     public const PAGOS = ['efectivo' => 'Efectivo', 'qr' => 'QR', 'transferencia' => 'Transferencia', 'tarjeta' => 'Tarjeta'];
 
+    public const ROLES_CHAT = ['cliente' => 'Cliente', 'comerciante' => 'Tienda', 'repartidor' => 'Repartidor'];
+
     public const ESTADOS_PAGO = ['pendiente' => 'Pendiente', 'pagado' => 'Pagado', 'fallido' => 'Fallido', 'reembolsado' => 'Devuelto'];
 
     protected static ?string $model = Pedido::class;
@@ -157,6 +159,24 @@ class PedidoResource extends Resource
                                 ->label('Estado')
                                 ->formatStateUsing(fn (string $state) => Estados::PEDIDO[$state] ?? $state),
                             TextEntry::make('rol')->label('Quién'),
+                            TextEntry::make('created_at')->label('Cuándo')->dateTime('d/m/Y H:i')->timezone(Estados::ZONA),
+                        ]),
+                ]),
+            // Chat entre el cliente, la tienda y el repartidor (cerrado: se abre solo si hace falta).
+            Section::make('Chat del pedido')
+                ->description('Ábrelo solo si hay un reporte o un problema con este pedido: son mensajes privados.')
+                ->columnSpanFull()
+                ->collapsed()
+                ->visible(fn (?Pedido $record) => $record?->mensajes()->exists() ?? false)
+                ->schema([
+                    RepeatableEntry::make('mensajes')
+                        ->hiddenLabel()
+                        ->columns(4)
+                        ->schema([
+                            TextEntry::make('rol')
+                                ->label('Quién')
+                                ->formatStateUsing(fn (string $state) => static::ROLES_CHAT[$state] ?? $state),
+                            TextEntry::make('texto')->label('Mensaje')->columnSpan(2),
                             TextEntry::make('created_at')->label('Cuándo')->dateTime('d/m/Y H:i')->timezone(Estados::ZONA),
                         ]),
                 ]),
