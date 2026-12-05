@@ -12,13 +12,11 @@ use App\Models\Negocio;
 use App\Models\ProductoImagen;
 use App\Models\Resena;
 use App\Support\Archivos;
+use App\Support\Catalogo;
 use App\Support\Envio;
-use App\Support\PermisosNegocio;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Lo que ve cualquier cliente: categorías, productos y tiendas (no pide sesión). */
@@ -48,7 +46,7 @@ class CatalogoController extends Controller
             'orden' => ['nullable', 'in:populares,recientes,precio,precio_desc,rating'],
         ]);
 
-        $consulta = DB::table('v_catalogo_producto')
+        $consulta = Catalogo::productosVisibles()
             ->when($filtros['categoria'] ?? null, fn ($q, $id) => $q->where('categoria_principal_id', $id))
             ->when($filtros['subcategoria'] ?? null, fn ($q, $id) => $q->where('categoria_id', $id))
             ->when($filtros['negocio'] ?? null, fn ($q, $id) => $q->where('negocio_id', $id))
@@ -60,7 +58,6 @@ class CatalogoController extends Controller
                     ->orWhere('negocio', 'like', $like)
                     ->orWhere('categoria', 'like', $like));
             });
-        PermisosNegocio::sinPermisosVencidos($consulta);
 
         match ($filtros['orden'] ?? 'populares') {
             'recientes' => $consulta->orderByDesc('id'),
@@ -76,7 +73,7 @@ class CatalogoController extends Controller
     /** GET /api/productos/{id} — detalle con todas sus fotos y las últimas reseñas. */
     public function producto(int $id): JsonResponse
     {
-        $fila = PermisosNegocio::sinPermisosVencidos(DB::table('v_catalogo_producto')->where('id', $id))->first()
+        $fila = Catalogo::productosVisibles()->where('id', $id)->first()
             ?? abort(404, 'Este producto ya no está disponible.');
 
         $negocio = Negocio::find($fila->negocio_id);
@@ -114,7 +111,7 @@ class CatalogoController extends Controller
             throw ValidationException::withMessages(['latitud' => 'Para ver las tiendas cerca de ti, comparte tu ubicación.']);
         }
 
-        $tiendas = $this->tiendasVisibles()
+        $tiendas = Catalogo::tiendasVisibles()
             ->with('categoria')
             ->withCount(['productos' => fn ($q) => $q->where('disponible', true)])
             ->when($filtros['categoria'] ?? null, fn ($q, $id) => $q->where('categoria_id', $id))
@@ -150,7 +147,7 @@ class CatalogoController extends Controller
      */
     public function tienda(Request $request, int $id): JsonResponse
     {
-        $tienda = $this->tiendasVisibles()->with(['categoria', 'horarios'])->find($id)
+        $tienda = Catalogo::tiendasVisibles()->with(['categoria', 'horarios'])->find($id)
             ?? abort(404, 'Este negocio no está disponible.');
 
         $ubicacion = $this->ubicacion($request->validate([
@@ -162,7 +159,7 @@ class CatalogoController extends Controller
                 Envio::anillo($ubicacion['latitud'], $ubicacion['longitud'])));
         }
 
-        $productos = PermisosNegocio::sinPermisosVencidos(DB::table('v_catalogo_producto')->where('negocio_id', $id))
+        $productos = Catalogo::productosVisibles()->where('negocio_id', $id)
             ->orderBy('categoria')->orderBy('nombre')->get();
 
         return response()->json([
@@ -173,13 +170,5 @@ class CatalogoController extends Controller
                     ->where('visible', true)->latest('updated_at')->limit(20)->get()
             ),
         ]);
-    }
-
-    /** Aprobados y sin sanción vigente (la misma regla que el catálogo). */
-    private function tiendasVisibles(): Builder
-    {
-        return Negocio::query()
-            ->where('estado_verificacion', 'aprobado')
-            ->whereRaw('fn_negocio_sancionado(negocio.id) = 0');
     }
 }

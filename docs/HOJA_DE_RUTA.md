@@ -21,12 +21,16 @@ trabajo que falta es **API (Laravel) + pantallas (Flutter)**.
 | 11 | Ganancias | Por período (hoy, 7 días, mes, año) con gráfico y por producto |
 | 12 | Panel de administrador | Filament en `/admin`: aprobar/rechazar negocios y documentos (fotos privadas), pedidos (cancelar), usuarios (activar, dar admin), tarifas de envío y comisiones |
 | — | Documentación de la API | Scramble en `/docs/api`, generada desde el código |
+| — | Notificaciones push | Avisos en el navegador (app web y Chrome en Android) con Web Push, sin Firebase; cada aviso abre su pantalla. El APK todavía no los tiene |
+| — | Chat del pedido | Cliente, tienda y repartidor hablan dentro del pedido; los mensajes se borran solos unos días después |
+| — | Pago con QR | La tienda sube el QR de su banco, el cliente paga y envía el comprobante, y la tienda lo confirma o lo rechaza; devoluciones marcadas en la app |
+| — | Favoritos | Corazón en tiendas y productos, "Mis favoritos" en la cuenta y "Tus tiendas favoritas" en el inicio |
 
 **Entrega:** todo pedido lo lleva un repartidor de la app (módulo 8): lo acepta
 cuando está "listo", lo recoge y lo entrega con el PIN. El local no tiene
 delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo.
 
-**Pruebas:** 162 de la API (`php artisan test`, base `mdrmarket_prueba`, 30-nov-2026), incluidas pruebas de ataque (`SeguridadTest`), más las nuevas de cuenta y privacidad, y las de la app con datos falsos (`flutter test`).
+**Pruebas:** 278 de la API (`php artisan test`, base `mdrmarket_prueba`, 5-dic-2026), incluidas pruebas de ataque (`SeguridadTest`), más las nuevas de cuenta y privacidad, y las de la app con datos falsos (`flutter test`).
 
 ---
 
@@ -114,10 +118,10 @@ delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo
 
 ### Módulo 13 — Cierre ⏳
 - **Hecho:** pantalla de avisos en la app (`GET /api/notificaciones`).
-- **Hecho:** recuperar contraseña con un código por correo, cambiar contraseña y eliminar la cuenta (también en `/eliminar-cuenta`). Falta configurar la cuenta de correo en el servidor.
+- **Hecho:** recuperar contraseña con un código por correo, cambiar contraseña y eliminar la cuenta (también en `/eliminar-cuenta`). El correo del servidor está configurado desde el 30-nov-2026.
 - **Hecho:** política de privacidad en `/privacidad`.
-- **Notificaciones push** (nuevo pedido, pedido en camino…). Requieren Firebase
-  Cloud Messaging; mientras tanto, la app consulta cada 20 s.
+- **Hecho:** notificaciones push en el navegador con Web Push (sin Firebase).
+- **Falta:** push en el APK: necesita Firebase Cloud Messaging (gratis, pero alguien del equipo tiene que crear el proyecto).
 - **Publicación:** APK firmado (`flutter build apk --release`), Google Play
   (25 USD una vez), iOS (necesita Mac + 99 USD al año).
 
@@ -141,7 +145,8 @@ delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo
 - [ ] Cambiar `APP_KEY` del servidor si alguna vez se expone (cierra todas las sesiones).
 - [x] Publicar en el repo de la base los cambios del 16-nov-2026 (paga_con, precio_original, alistado, meta_diaria, etiquetas y SOAT para motos): reconstruidos desde la base del servidor el 30-nov, y desde ese día en `base_de_datos/` de este repo (el repo aparte de la base ya no se usa).
 - [ ] Respaldo semanal fuera del servidor de la base y de los archivos (ver servidor/README.md).
-- [ ] Fecha de vencimiento de licencias, SOAT y permisos, con aviso antes de que venzan.
-- [ ] Pedir la fecha de nacimiento y exigir 18 años para ser repartidor o comerciante.
-- [ ] Registrar qué administrador aprobó cada negocio y repartidor, y quién dio permisos de administrador.
+- [x] Fecha de vencimiento de licencias, SOAT y permisos, con aviso antes de que venzan. — `VencimientosTest`
+- [x] Pedir la fecha de nacimiento y exigir 18 años para ser repartidor o comerciante. — `EdadTest`
+- [x] Registrar qué administrador aprobó cada negocio y repartidor, y quién dio permisos de administrador. — bitácora en `/admin` (`BitacoraTest`)
+- [ ] Cobro automático del pago con QR con una pasarela (por ejemplo PagosYa: QR con el monto exacto y aviso firmado cuando llega el pago), con el dinero en una cuenta de MDR Market. Queda para cuando se pueda pagar el plan mensual.
 - [ ] Apagar Railway y Aiven (o borrar sus datos) si siguen activos.
