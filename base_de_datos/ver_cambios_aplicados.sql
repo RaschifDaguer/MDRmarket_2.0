@@ -27,4 +27,8 @@ SELECT '2026-11-30_vencimientos_y_bitacora.sql',
 UNION ALL
 SELECT '2026-12-05_notificaciones_push_web.sql',
        (SELECT COUNT(*) > 0 FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dispositivo' AND COLUMN_NAME = 'clave_p256dh');
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dispositivo' AND COLUMN_NAME = 'clave_p256dh')
+UNION ALL
+SELECT '2026-12-05_chat_del_pedido.sql',
+       (SELECT COUNT(*) > 0 FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mensaje_pedido');

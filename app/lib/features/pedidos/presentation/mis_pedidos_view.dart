@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/formato/formato.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../chat/presentation/boton_chat.dart';
 import '../data/pedidos_repository.dart';
 import '../domain/pedido.dart';
 import 'volver_a_pedir.dart';
@@ -124,6 +125,7 @@ class _TarjetaPedido extends ConsumerWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           EtiquetaEstado(pedido.estado),
+                          AvisoChat(pedido.chatSinLeer, key: Key('aviso-chat-${pedido.id}')),
                           if (pedido.estadoPago == 'reembolsado')
                             Text(
                               'Reembolsado',

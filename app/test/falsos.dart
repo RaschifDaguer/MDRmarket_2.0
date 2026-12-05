@@ -24,6 +24,8 @@ import 'package:mdrmarket/features/catalogo/domain/categoria.dart';
 import 'package:mdrmarket/features/catalogo/domain/producto.dart';
 import 'package:mdrmarket/features/catalogo/domain/resena.dart';
 import 'package:mdrmarket/features/catalogo/domain/tienda.dart';
+import 'package:mdrmarket/features/chat/data/chat_repository.dart';
+import 'package:mdrmarket/features/chat/domain/chat.dart';
 import 'package:mdrmarket/features/terminos/data/terminos_repository.dart';
 import 'package:mdrmarket/features/comerciante/data/mi_negocio_repository.dart';
 import 'package:mdrmarket/features/comerciante/data/negocio_repository.dart';
@@ -221,8 +223,15 @@ Pedido pedidoDeEjemplo({
   Set<int> alistados = const {},
   Coordenada? tienda,
   Coordenada? casa,
+  int chatSinLeer = 0,
+  int chatMensajes = 0,
+  bool? chatAbierto,
 }) {
   return Pedido(
+    chatSinLeer: chatSinLeer,
+    chatMensajes: chatMensajes,
+    // Como la API: se escribe mientras el pedido está en curso.
+    chatAbierto: chatAbierto ?? !estado.terminado,
     negocioUbicacion: tienda,
     latitudEntrega: casa?.latitud,
     longitudEntrega: casa?.longitud,
@@ -964,7 +973,9 @@ List overridesFalsos({
 
   /// Otra sesión (ej. sin nadie conectado o que se pueda cerrar) en vez de [SesionFalsa].
   AuthController Function()? sesion,
+  ChatFalso? chat,
 }) => [
+  chatRepositoryProvider.overrideWithValue(chat ?? ChatFalso()),
   repartidorRepositoryProvider.overrideWithValue(repartidor ?? RepartidorFalso()),
   if (perfil != null) perfilRepositoryProvider.overrideWithValue(perfil),
   // Ruta por las calles y dirección de un punto, sin internet.
@@ -1233,4 +1244,84 @@ Future<void> abrirConFalsos(
 Future<void> cerrar(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// El chat de un pedido sin internet: guarda lo que se envía y responde como
+/// la API (los últimos mensajes, o solo los nuevos con "después de").
+class ChatFalso extends ChatRepository {
+  ChatFalso({
+    List<MensajeChat>? mensajes,
+    this.abierto = true,
+    this.miRol = 'cliente',
+    this.vistoHasta = 0,
+    this.error,
+    Map<String, String>? participantes,
+  }) : mensajes = mensajes ?? [],
+       participantes = participantes ?? const {'cliente': 'Marta S.', 'comerciante': 'Pollos Marta'},
+       super(Dio());
+
+  final List<MensajeChat> mensajes;
+  bool abierto;
+  String miRol;
+  int vistoHasta;
+  Map<String, String> participantes;
+
+  /// Si está, cada consulta falla con esto (ej. 404: no participa).
+  ApiException? error;
+
+  /// Lo que se consultó: el "después de" de cada vez (null = todo).
+  final consultas = <int?>[];
+  final enviados = <String>[];
+
+  /// Un mensaje de otra persona (ej. la tienda), como si acabara de llegar.
+  MensajeChat llega(String texto, {String rol = 'comerciante', String autor = 'Pollos Marta'}) {
+    final m = MensajeChat(
+      id: (mensajes.lastOrNull?.id ?? 0) + 1,
+      rol: rol,
+      autor: autor,
+      texto: texto,
+      mio: false,
+      fecha: DateTime.now(),
+    );
+    mensajes.add(m);
+    return m;
+  }
+
+  @override
+  Future<Chat> chat(int pedidoId, {int? despues}) async {
+    consultas.add(despues);
+    if (error != null) throw error!;
+    return Chat(
+      pedidoId: pedidoId,
+      miRol: miRol,
+      abierto: abierto,
+      participantes: participantes,
+      vistoHasta: vistoHasta,
+      mensajes: [...mensajes.where((m) => despues == null || m.id > despues)],
+    );
+  }
+
+  @override
+  Future<MensajeChat> enviar(int pedidoId, String texto) async {
+    if (!abierto) {
+      throw ApiException(
+        'Este pedido ya terminó: el chat queda solo para leer.',
+        statusCode: 422,
+        errores: const {
+          'texto': ['Este pedido ya terminó: el chat queda solo para leer.'],
+        },
+      );
+    }
+    enviados.add(texto);
+    final m = MensajeChat(
+      id: (mensajes.lastOrNull?.id ?? 0) + 1,
+      rol: miRol,
+      autor: participantes[miRol] ?? '',
+      texto: texto,
+      mio: true,
+      fecha: DateTime.now(),
+    );
+    mensajes.add(m);
+    return m;
+  }
 }

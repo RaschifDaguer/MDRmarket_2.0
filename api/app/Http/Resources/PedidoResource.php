@@ -2,9 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MensajePedido;
 use App\Models\Pedido;
 use App\Models\Resena;
 use App\Support\Archivos;
+use App\Support\ChatPedido;
 use App\Support\CobroQr;
 use App\Support\FlujoPedido;
 use App\Support\RepartidoresCerca;
@@ -117,6 +119,20 @@ class PedidoResource extends JsonResource
                 'fecha' => $h->created_at,
             ])),
             'acciones' => $this->when($detalle, fn () => FlujoPedido::siguientes($this->resource, $rol)),
+            // Chat del pedido (solo cuenta para quienes participan): mensajes de los demás
+            // que quien pregunta todavía no leyó (en las listas viene calculado por
+            // scopeConChatSinLeer), cuántos hay (solo en el detalle) y si se puede escribir.
+            'chat_sin_leer' => $this->when(
+                $detalle || array_key_exists('chat_sin_leer', $this->resource->getAttributes()),
+                fn () => ChatPedido::rol($this->resource, $usuarioId) === null ? 0
+                    : (int) ($this->resource->getAttributes()['chat_sin_leer'] ?? ChatPedido::sinLeer($this->resource, $usuarioId))
+            ),
+            'chat_mensajes' => $this->when(
+                $this->relationLoaded('historial'),
+                fn () => ChatPedido::rol($this->resource, $usuarioId) === null ? 0
+                    : MensajePedido::where('pedido_id', $this->id)->count()
+            ),
+            'chat_abierto' => ChatPedido::abierto($this->resource),
             'mis_resenas' => $this->when($detalle && $esComprador && $this->estado === 'entregado',
                 fn () => $this->misResenas($usuarioId)),
             'created_at' => $this->created_at,

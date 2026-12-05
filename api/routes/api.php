@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ArchivoController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogoController;
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\Comerciante;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\DireccionController;
@@ -106,6 +107,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('multimedia', [MultimediaController::class, 'index']);
     // Rastreo en el mapa: la app lo consulta cada pocos segundos (límite general).
     Route::get('pedidos/{pedido}/seguimiento', [RastreoController::class, 'seguimiento']);
+    // Chat del pedido (cliente, tienda y repartidor). Escribir tiene su propio límite.
+    Route::get('pedidos/{pedido}/mensajes', [ChatController::class, 'index']);
+    Route::post('pedidos/{pedido}/mensajes', [ChatController::class, 'store'])->middleware('throttle:chat');
     // Ruta por las calles (modo GPS y seguimiento) y dirección del punto marcado: límite propio.
     Route::middleware('throttle:mapas')->group(function () {
         Route::get('mapas/ruta', [MapaController::class, 'ruta']);

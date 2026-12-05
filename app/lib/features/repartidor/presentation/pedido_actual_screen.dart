@@ -9,6 +9,7 @@ import '../../../core/maps/ruta.dart' show metrosParaLlegar;
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../chat/presentation/boton_chat.dart';
 import '../../pedidos/domain/pedido.dart';
 import '../../pedidos/presentation/widgets/piezas_pedido.dart';
 import '../data/envio_ubicacion.dart';
@@ -124,7 +125,12 @@ class _PedidoActualScreenState extends ConsumerState<PedidoActualScreen> {
                   ),
                 ),
               )
-            : Pantalla(titulo: 'Pedido #${p.id}', abajo: _botones(p), child: _detalle(p)),
+            : Pantalla(
+                titulo: 'Pedido #${p.id}',
+                acciones: [BotonChat(pedido: p, alVolver: () => ref.invalidate(pedidoActualProvider))],
+                abajo: _botones(p),
+                child: _detalle(p),
+              ),
       ),
     );
   }

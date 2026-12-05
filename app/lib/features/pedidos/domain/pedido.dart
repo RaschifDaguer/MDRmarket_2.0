@@ -149,6 +149,9 @@ class Pedido {
     this.confirmado,
     this.negocioUbicacion,
     this.negocioDireccion,
+    this.chatSinLeer = 0,
+    this.chatMensajes = 0,
+    this.chatAbierto = false,
   });
 
   final int id;
@@ -235,6 +238,15 @@ class Pedido {
   /// Dónde está la tienda (para el mapa del repartidor).
   final Coordenada? negocioUbicacion;
   final String? negocioDireccion;
+
+  /// Chat del pedido: mensajes de los demás que todavía no leí, cuántos hay
+  /// (solo en el detalle) y si todavía se puede escribir (pedido en curso).
+  final int chatSinLeer;
+  final int chatMensajes;
+  final bool chatAbierto;
+
+  /// Se muestra el botón del chat: para escribir, o para leer lo que se habló.
+  bool get conChat => chatAbierto || chatMensajes > 0;
 
   /// Dónde se entrega (null si la dirección no tiene ubicación).
   Coordenada? get destino =>
@@ -344,6 +356,9 @@ class Pedido {
       negocioUbicacion: negocio['latitud'] == null || negocio['longitud'] == null
           ? null
           : Coordenada(Formato.numero(negocio['latitud']), Formato.numero(negocio['longitud'])),
+      chatSinLeer: (json['chat_sin_leer'] as num?)?.toInt() ?? 0,
+      chatMensajes: (json['chat_mensajes'] as num?)?.toInt() ?? 0,
+      chatAbierto: json['chat_abierto'] == true,
     );
   }
 }

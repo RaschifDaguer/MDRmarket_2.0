@@ -27,6 +27,7 @@ class PedidoController extends Controller
         $grupo = $request->validate(['grupo' => ['nullable', Rule::in(array_keys(self::GRUPOS))]])['grupo'] ?? 'nuevos';
 
         $pedidos = $negocio->pedidos()
+            ->conChatSinLeer((int) $request->user()->id)
             ->whereIn('estado', self::GRUPOS[$grupo])
             // Con los productos y quién lo lleva, para la tarjeta de la lista.
             ->with(['negocio', 'comprador', 'items.producto.imagenPrincipal', 'repartidor', 'vehiculo.tipo'])

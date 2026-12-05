@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
  * /eliminar-cuenta). No se borra la fila: se anonimiza y se da de baja, porque
  * los pedidos, reseñas y registros de venta de los negocios siguen apuntando
  * a ella. Se borra todo lo personal: carnet, selfie, licencias, direcciones,
- * archivos multimedia, dispositivos, notificaciones y favoritos.
+ * archivos multimedia, dispositivos, notificaciones, favoritos y chats.
  */
 class EliminarCuenta
 {
@@ -90,6 +90,13 @@ class EliminarCuenta
         DB::table('favorito')->where('usuario_id', $usuario->id)->delete();
         // Su rastro GPS como repartidor (de todos modos se borra solo a los días).
         DB::table('ubicacion_repartidor')->where('repartidor_id', $usuario->id)->delete();
+        // Chats: lo que escribió y las conversaciones completas de sus compras
+        // (ahí se habla de su casa y de cómo encontrarla).
+        DB::table('mensaje_pedido')
+            ->where('usuario_id', $usuario->id)
+            ->orWhereIn('pedido_id', DB::table('pedido')->where('comprador_id', $usuario->id)->select('id'))
+            ->delete();
+        DB::table('chat_lectura')->where('usuario_id', $usuario->id)->delete();
 
         // Sus pedidos quedan para el historial del negocio, pero sin su dirección
         // exacta ni sus notas: el punto se redondea a unos 1 km (sirve para

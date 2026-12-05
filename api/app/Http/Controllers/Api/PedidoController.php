@@ -207,7 +207,7 @@ class PedidoController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         return PedidoResource::collection(
-            $request->user()->pedidos()->with('negocio')->withCount('items')->latest('id')->paginate(20)
+            $request->user()->pedidos()->conChatSinLeer((int) $request->user()->id)->with('negocio')->withCount('items')->latest('id')->paginate(20)
         );
     }
 
