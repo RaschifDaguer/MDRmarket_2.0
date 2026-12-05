@@ -14,6 +14,9 @@ class Negocio extends Model
 
     protected $table = 'negocio';
 
+    /** Ruta privada del QR de cobro: nunca sale en un JSON (la imagen se pide aparte, ver PagoQr). */
+    protected $hidden = ['qr_cobro_url'];
+
     protected $fillable = [
         'usuario_id',
         'categoria_id',
@@ -44,6 +47,7 @@ class Negocio extends Model
             'abierto' => 'boolean',
             'vende_alcohol' => 'boolean',
             'es_farmacia' => 'boolean',
+            'qr_cobro_actualizado_en' => 'datetime',
             'pedido_minimo' => 'decimal:2',
             'rating_promedio' => 'float',
         ];

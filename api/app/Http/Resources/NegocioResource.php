@@ -31,6 +31,12 @@ class NegocioResource extends JsonResource
             'longitud' => $this->longitud,
             'logo_url' => Archivos::url($this->logo_url),
             'abierto' => (bool) $this->abierto,
+            // Su QR de cobro (la imagen se pide aparte: GET negocios/{id}/qr-cobro). Null si no subió uno.
+            'qr_cobro' => $this->qr_cobro_url === null ? null : [
+                'titular' => $this->qr_cobro_titular,
+                'banco' => $this->qr_cobro_banco,
+                'actualizado_en' => $this->qr_cobro_actualizado_en,
+            ],
             'tiempo_preparacion_min' => $this->tiempo_preparacion_min,
             'pedido_minimo' => $this->pedido_minimo,
             'horarios' => $this->whenLoaded('horarios', fn () => $this->horarios->map(fn ($h) => [

@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\DocumentoArchivoController;
+use App\Http\Controllers\Admin\PagoQrArchivoController;
 use App\Http\Controllers\EliminarCuentaController;
-use App\Http\Controllers\PagoQrController;
 use App\Support\Privacidad;
 use App\Support\Terminos;
 use Illuminate\Support\Facades\Route;
@@ -28,9 +28,8 @@ Route::redirect('login', '/admin/login')->name('login');
 // Fotos privadas de documentos: solo para administradores con sesión abierta.
 Route::get('panel/documentos/{documento}/archivo', DocumentoArchivoController::class)
     ->name('panel.documento.archivo');
-
-// Pasarela de pago de PRUEBA: la abre el QR de un pedido (ver App\Support\CobroQr).
-Route::middleware('throttle:escritura')->group(function () {
-    Route::get('pago-qr/{referencia}', [PagoQrController::class, 'ver'])->name('pago-qr.ver');
-    Route::post('pago-qr/{referencia}', [PagoQrController::class, 'pagar'])->name('pago-qr.pagar');
-});
+// Pago con QR: comprobantes y QR de cobro de las tiendas (también solo administradores).
+Route::get('panel/pedidos/{pedido}/comprobante', [PagoQrArchivoController::class, 'comprobante'])
+    ->name('panel.pedido.comprobante');
+Route::get('panel/negocios/{negocio}/qr-cobro', [PagoQrArchivoController::class, 'qrCobro'])
+    ->name('panel.negocio.qr-cobro');

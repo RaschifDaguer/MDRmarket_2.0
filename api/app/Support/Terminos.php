@@ -13,9 +13,9 @@ use App\Models\Configuracion;
  */
 class Terminos
 {
-    public const VERSION = '2026-11-19';
+    public const VERSION = '2026-12-05';
 
-    public const ACTUALIZADO = '19 de noviembre de 2026';
+    public const ACTUALIZADO = '5 de diciembre de 2026';
 
     /** Lo que se acepta con la casilla al crear la cuenta. */
     public const DECLARACION = 'Acepto los Términos y condiciones de MDR Market.';
@@ -115,6 +115,9 @@ class Terminos
                     "Por cada venta entregada, MDR Market cobra una comisión del {$comision} % del valor de los productos.",
                     'Las licorerías y farmacias deben mantener sus permisos vigentes. Si vencen o son revocados, sus '
                     .'productos pueden salir del catálogo.',
+                    'Si recibes pagos con QR, sube el QR de cobro de una cuenta a tu nombre o a nombre de tu negocio. '
+                    .'Confirma un pago solo después de ver en tu banco que el dinero llegó, y devuelve el dinero de los '
+                    .'pedidos pagados que se cancelen o rechaces.',
                 ],
             ],
             [
@@ -129,7 +132,11 @@ class Terminos
             [
                 'titulo' => '9. Pagos y cancelaciones',
                 'parrafos' => [
-                    'Puedes pagar en efectivo al recibir o con QR. MDR Market no guarda datos de tarjetas.',
+                    'Puedes pagar en efectivo al recibir o con el QR de la tienda. Con QR, el dinero va directo de tu '
+                    .'banco a la cuenta de la tienda (MDR Market no lo recibe): pagas el total exacto, envías el comprobante '
+                    .'en la app y la tienda confirma que le llegó. MDR Market no guarda datos de tarjetas.',
+                    'Si un pedido que ya pagaste con QR se cancela o la tienda lo rechaza, la tienda te devuelve el dinero '
+                    .'y lo marca en la app. Si no te llega, repórtalo desde el pedido.',
                     'Puedes cancelar un pedido mientras el negocio no lo haya aceptado. Los pedidos que nadie acepta o que no '
                     .'se pagan a tiempo se cancelan solos.',
                 ],

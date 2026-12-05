@@ -23,6 +23,9 @@ class Pedido extends Model
     /** Estados en los que un repartidor tiene el pedido a su cargo. */
     public const ESTADOS_REPARTO = ['listo', 'en_camino'];
 
+    /** Rutas privadas del comprobante: nunca salen en un JSON (la imagen se pide aparte, ver PagoQr). */
+    protected $hidden = ['comprobante_url', 'comprobante_hash'];
+
     protected $fillable = [
         'comprador_id',
         'negocio_id',
@@ -77,6 +80,10 @@ class Pedido extends Model
             'entregado_en' => 'datetime',
             'cancelado_en' => 'datetime',
             'pagado_en' => 'datetime',
+            'comprobante_subido_en' => 'datetime',
+            'comprobantes_enviados' => 'integer',
+            'pago_revisado_en' => 'datetime',
+            'devuelto_en' => 'datetime',
         ];
     }
 

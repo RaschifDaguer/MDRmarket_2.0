@@ -16,7 +16,8 @@ use Illuminate\Validation\ValidationException;
  * /eliminar-cuenta). No se borra la fila: se anonimiza y se da de baja, porque
  * los pedidos, reseñas y registros de venta de los negocios siguen apuntando
  * a ella. Se borra todo lo personal: carnet, selfie, licencias, direcciones,
- * archivos multimedia, dispositivos, notificaciones, favoritos y chats.
+ * archivos multimedia, dispositivos, notificaciones, favoritos, chats,
+ * comprobantes de pago y el QR de cobro de sus negocios.
  */
 class EliminarCuenta
 {
@@ -71,6 +72,12 @@ class EliminarCuenta
                 'cuenta' => 'Tu negocio tiene pedidos en curso. Termínalos antes de eliminar tu cuenta.',
             ]);
         }
+        // Pagos con QR que su negocio tiene que devolver: primero se resuelven.
+        if (Pedido::whereIn('negocio_id', $usuario->negocios()->select('id'))->where('estado_pago', 'por_devolver')->exists()) {
+            throw ValidationException::withMessages([
+                'cuenta' => 'Tu negocio tiene pagos con QR por devolver. Devuélvelos y márcalos en la app antes de eliminar tu cuenta.',
+            ]);
+        }
         if ($activos()->where('repartidor_id', $usuario->id)->exists()) {
             throw ValidationException::withMessages([
                 'cuenta' => 'Tienes una entrega en curso. Termínala antes de eliminar tu cuenta.',
@@ -82,6 +89,14 @@ class EliminarCuenta
     private static function datosPersonales(Usuario $usuario): array
     {
         $privados = Documento::where('usuario_id', $usuario->id)->pluck('archivo_url')->all();
+        // Comprobantes de sus pagos con QR y el QR de cobro de sus negocios (ver PagoQr).
+        $privados = array_merge($privados,
+            DB::table('pedido')->where('comprador_id', $usuario->id)->whereNotNull('comprobante_url')->pluck('comprobante_url')->all(),
+            $usuario->negocios()->whereNotNull('qr_cobro_url')->pluck('qr_cobro_url')->all());
+        DB::table('pedido')->where('comprador_id', $usuario->id)->update(['comprobante_url' => null]);
+        $usuario->negocios()->update([
+            'qr_cobro_url' => null, 'qr_cobro_banco' => null, 'qr_cobro_titular' => null, 'qr_cobro_actualizado_en' => now(),
+        ]);
 
         Documento::where('usuario_id', $usuario->id)->delete();
         $usuario->direcciones()->delete();

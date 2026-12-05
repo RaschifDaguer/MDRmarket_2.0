@@ -75,6 +75,22 @@ class NegocioInfolist
                             ...Edad::campos(fn (Negocio $record) => $record->usuario),
                         ]),
                 ]),
+            // QR de cobro de su banco (ver App\Support\PagoQr): sin él, no recibe pagos con QR.
+            Section::make('Pago con QR')
+                ->columnSpanFull()
+                ->collapsed()
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    TextEntry::make('qr_cobro_titular')->label('A nombre de')->placeholder('No subió su QR: no recibe pagos con QR'),
+                    TextEntry::make('qr_cobro_banco')->label('Banco')->placeholder('—'),
+                    ImageEntry::make('qr_cobro')
+                        ->label('QR de cobro')
+                        ->state(fn (Negocio $record) => $record->qr_cobro_url ? route('panel.negocio.qr-cobro', $record) : null)
+                        ->url(fn (Negocio $record) => $record->qr_cobro_url ? route('panel.negocio.qr-cobro', $record) : null)
+                        ->openUrlInNewTab()
+                        ->imageHeight(260)
+                        ->visible(fn (Negocio $record) => filled($record->qr_cobro_url)),
+                ]),
             // Licorería o farmacia: documentos extra que hay que aprobar antes que el negocio.
             Section::make('Permisos especiales')
                 ->description('Se aprueban en Aprobaciones → Documentos. El negocio no se puede aprobar sin ellos.')

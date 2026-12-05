@@ -10,14 +10,15 @@ use App\Models\Producto;
 use App\Models\RegistroComercio;
 use App\Models\Repartidor;
 use App\Models\Usuario;
-use App\Support\CobroQr;
 use App\Support\FlujoPedido;
+use App\Support\PagoQr;
 use App\Support\VencimientoPedidos;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -145,7 +146,7 @@ class ReglaPedidosTest extends TestCase
             ->where('titulo', "El pedido #{$pedido->id} se rechazó solo")->exists());
 
         // Pasar otra vez no cambia nada (no se rechaza dos veces).
-        $this->assertSame(['rechazados' => 0, 'sin_pago' => 0, 'cancelados' => 0], VencimientoPedidos::ejecutar());
+        $this->assertSame(['rechazados' => 0, 'sin_pago' => 0, 'sin_revision' => 0, 'cancelados' => 0], VencimientoPedidos::ejecutar());
     }
 
     public function test_si_la_tienda_acepta_a_tiempo_no_se_rechaza(): void
@@ -183,10 +184,9 @@ class ReglaPedidosTest extends TestCase
         $this->assertSame('rechazado', $pedido->refresh()->estado);
     }
 
-    public function test_con_qr_el_plazo_corre_desde_que_el_cliente_paga_y_se_reembolsa(): void
+    public function test_con_qr_la_tienda_tiene_15_minutos_para_revisar_el_comprobante(): void
     {
-        $pedido = $this->crearPedido($this->negocio, $this->producto);
-        $pedido->forceFill(['metodo_pago' => 'qr', 'referencia_pago' => CobroQr::nuevaReferencia()])->save();
+        $pedido = $this->pedidoQr();
 
         // Sin pagar, la tienda no puede aceptarlo: su plazo todavía no corre
         // (y el cliente tiene 10 minutos para pagar).
@@ -194,17 +194,40 @@ class ReglaPedidosTest extends TestCase
         $this->vencer();
         $this->assertSame('pendiente', $pedido->refresh()->estado);
 
-        CobroQr::procesar($pedido);
-        $this->travel(30)->seconds();
+        // Envió el comprobante: ya no se cancela por falta de pago (aunque
+        // pasen los 10 minutos) y la tienda tiene 15 minutos para revisarlo.
+        $this->comprobanteEnviado($pedido);
+        $this->travel(14)->minutes();
         $this->vencer();
         $this->assertSame('pendiente', $pedido->refresh()->estado);
 
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
         $this->vencer();
         $pedido->refresh();
         $this->assertSame('rechazado', $pedido->estado);
-        $this->assertSame('reembolsado', $pedido->estado_pago);
-        $this->assertTrue(Notificacion::where('usuario_id', $pedido->comprador_id)->where('tipo', 'pago_devuelto')->exists());
+        $this->assertSame(VencimientoPedidos::MOTIVO_SIN_REVISION, $pedido->motivo_cancelacion);
+        // Si el dinero le llegó, la tienda tiene que devolverlo.
+        $this->assertSame('por_devolver', $pedido->estado_pago);
+        $this->assertTrue(Notificacion::where('usuario_id', $pedido->comprador_id)->where('tipo', 'pago_por_devolver')->exists());
+        $this->assertTrue(Notificacion::where('usuario_id', $this->negocio->usuario_id)->where('tipo', 'pago_por_devolver')->exists());
+    }
+
+    public function test_si_la_tienda_rechaza_el_comprobante_el_cliente_tiene_otros_10_minutos(): void
+    {
+        $pedido = $this->pedidoQr();
+        $this->travel(8)->minutes();
+        PagoQr::revisar($this->comprobanteEnviado($pedido), $this->negocio->usuario, false, 'No llegó.');
+
+        $this->travel(9)->minutes();
+        $this->vencer();
+        $this->assertSame('pendiente', $pedido->refresh()->estado);
+
+        $this->travel(61)->seconds();
+        $this->vencer();
+        $pedido->refresh();
+        $this->assertSame('cancelado', $pedido->estado);
+        $this->assertSame(VencimientoPedidos::MOTIVO_SIN_PAGO, $pedido->motivo_cancelacion);
+        $this->assertSame('pendiente', $pedido->estado_pago);
     }
 
     // ---------- El cliente no paga el QR: se cancela solo ----------
@@ -233,22 +256,26 @@ class ReglaPedidosTest extends TestCase
             ->where('tipo', 'pedido_cancelado')->where('cuerpo', VencimientoPedidos::MOTIVO_SIN_PAGO)->exists());
         $this->assertTrue(Notificacion::where('usuario_id', $this->negocio->usuario_id)->where('pedido_id', $pedido->id)
             ->where('titulo', "El pedido #{$pedido->id} se canceló solo")->where('cuerpo', VencimientoPedidos::MOTIVO_SIN_PAGO)->exists());
-        $this->assertFalse(Notificacion::where('pedido_id', $pedido->id)->where('tipo', 'pago_devuelto')->exists());
+        $this->assertFalse(Notificacion::where('pedido_id', $pedido->id)->where('tipo', 'pago_por_devolver')->exists());
 
         // Ya cancelado, no se puede pagar.
+        Storage::fake(config('filesystems.privado_disk'));
         Sanctum::actingAs($pedido->comprador);
-        $this->postJson("/api/pedidos/{$pedido->id}/pago-qr")
+        $this->post("/api/pedidos/{$pedido->id}/comprobante", ['imagen' => $this->imagenComprobante()], ['Accept' => 'application/json'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.pago.0', 'Este pedido ya fue cancelado: no se puede pagar.');
+            ->assertJsonPath('errors.comprobante.0', 'Este pedido ya fue cancelado: no se puede pagar.');
     }
 
     public function test_si_paga_a_tiempo_no_se_cancela_por_falta_de_pago(): void
     {
         $pedido = $this->pedidoQr();
         $this->travel(9)->minutes();
-        CobroQr::procesar($pedido);
-        // La tienda lo acepta enseguida.
-        FlujoPedido::cambiar($pedido, 'confirmado', $this->negocio->usuario, 'comerciante');
+        $this->comprobanteEnviado($pedido);
+        $this->travel(2)->minutes();
+        $this->vencer();
+        $this->assertSame('pendiente', $pedido->refresh()->estado);
+        // La tienda confirma el pago: queda aceptado.
+        PagoQr::revisar($pedido, $this->negocio->usuario, true);
 
         $this->travel(30)->minutes();
         $this->vencer();
@@ -259,9 +286,8 @@ class ReglaPedidosTest extends TestCase
 
     public function test_el_sistema_no_cancela_por_falta_de_pago_un_pedido_ya_pagado(): void
     {
-        // Pagó justo antes de que la tarea lo tocara: no se cancela.
-        $pedido = $this->pedidoQr();
-        CobroQr::procesar($pedido);
+        // Envió el comprobante justo antes de que la tarea lo tocara: no se cancela.
+        $pedido = $this->comprobanteEnviado($this->pedidoQr());
 
         $this->expectException(ValidationException::class);
         FlujoPedido::cambiar($pedido, 'cancelado', null, 'sistema', VencimientoPedidos::MOTIVO_SIN_PAGO);
@@ -346,18 +372,19 @@ class ReglaPedidosTest extends TestCase
         $this->assertSame('cancelado', $pedido->refresh()->estado);
     }
 
-    public function test_listo_pagado_con_qr_se_reembolsa_al_cancelarse_solo(): void
+    public function test_listo_pagado_con_qr_queda_por_devolver_al_cancelarse_solo(): void
     {
-        $pedido = $this->crearPedido($this->negocio, $this->producto);
-        $pedido->forceFill(['metodo_pago' => 'qr', 'referencia_pago' => CobroQr::nuevaReferencia()])->save();
-        CobroQr::procesar($pedido);
-        $this->llevarHastaListo($pedido);
+        // Pagado con QR: al confirmar el pago queda aceptado; la tienda lo alista.
+        $pedido = $this->pagarConQr($this->pedidoQr());
+        foreach (['preparando', 'listo'] as $estado) {
+            FlujoPedido::cambiar($pedido, $estado, $this->negocio->usuario, 'comerciante');
+        }
 
         $this->travel(31)->minutes();
         $this->vencer();
         $pedido->refresh();
         $this->assertSame('cancelado', $pedido->estado);
-        $this->assertSame('reembolsado', $pedido->estado_pago);
+        $this->assertSame('por_devolver', $pedido->estado_pago);
     }
 
     public function test_el_sistema_no_toca_pedidos_en_otros_estados(): void
@@ -432,12 +459,15 @@ class ReglaPedidosTest extends TestCase
     public function test_la_tarea_automatica_esta_programada(): void
     {
         Artisan::call('schedule:list');
-        $this->assertStringContainsString('pedidos:vencer', Artisan::output());
+        $programadas = Artisan::output();
+        $this->assertStringContainsString('pedidos:vencer', $programadas);
+        $this->assertStringContainsString('pagos:comprobantes', $programadas);
 
         $pedido = $this->crearPedido($this->negocio, $this->producto);
         $this->travel(2)->minutes();
         $this->artisan('pedidos:vencer')
-            ->expectsOutput('Rechazados sin respuesta: 1. Cancelados sin pago QR: 0. Cancelados sin repartidor: 0.')
+            ->expectsOutput('Rechazados sin respuesta: 1. Cancelados sin pago QR: 0. Rechazados sin revisar el pago: 0. '
+                .'Cancelados sin repartidor: 0.')
             ->assertSuccessful();
         $this->assertSame('rechazado', $pedido->refresh()->estado);
     }
@@ -468,15 +498,15 @@ class ReglaPedidosTest extends TestCase
         $this->getJson("/api/pedidos/{$this->crearPedido($this->negocio, $this->producto)->id}")->assertJsonMissingPath('aceptar_antes');
     }
 
-    public function test_con_qr_sin_pagar_la_cuenta_regresiva_no_empieza(): void
+    public function test_con_qr_la_cuenta_regresiva_empieza_al_llegar_el_comprobante(): void
     {
         $pedido = $this->pedidoQr();
         Sanctum::actingAs($this->negocio->usuario);
         $url = "/api/negocios/{$this->negocio->id}/pedidos/{$pedido->id}";
 
         $this->getJson($url)->assertJsonPath('aceptar_antes', null);
-        CobroQr::procesar($pedido);
-        $this->getJson($url)->assertJsonPath('aceptar_antes', $pedido->refresh()->pagado_en->copy()->addMinute()->toJSON());
+        $this->comprobanteEnviado($pedido);
+        $this->getJson($url)->assertJsonPath('aceptar_antes', $pedido->refresh()->comprobante_subido_en->copy()->addMinutes(15)->toJSON());
     }
 
     private function vencer(): void
@@ -489,11 +519,12 @@ class ReglaPedidosTest extends TestCase
         DB::table('configuracion')->updateOrInsert(['clave' => $clave], ['valor' => (string) $minutos, 'tipo' => 'int', 'updated_at' => now()]);
     }
 
-    /** Pedido nuevo con QR, todavía sin pagar. */
+    /** Pedido nuevo con QR (la tienda tiene su QR de cobro), todavía sin pagar. */
     private function pedidoQr(int $cantidad = 1): Pedido
     {
+        $this->darQrDeCobro($this->negocio);
         $pedido = $this->crearPedido($this->negocio, $this->producto, $cantidad);
-        $pedido->forceFill(['metodo_pago' => 'qr', 'referencia_pago' => CobroQr::nuevaReferencia()])->save();
+        $pedido->forceFill(['metodo_pago' => 'qr'])->save();
 
         return $pedido->refresh();
     }

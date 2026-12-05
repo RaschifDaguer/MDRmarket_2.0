@@ -31,4 +31,8 @@ SELECT '2026-12-05_notificaciones_push_web.sql',
 UNION ALL
 SELECT '2026-12-05_chat_del_pedido.sql',
        (SELECT COUNT(*) > 0 FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mensaje_pedido');
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mensaje_pedido')
+UNION ALL
+SELECT '2026-12-05_pago_qr_con_comprobante.sql',
+       (SELECT COUNT(*) > 0 FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'pedido' AND COLUMN_NAME = 'comprobante_url');
