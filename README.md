@@ -61,6 +61,10 @@ Esta guía es para alguien que recién empieza: síguela en orden.
 - **Reportar un problema** con un pedido; el administrador lo ve y lo responde
   en el panel (Operación → Reportes).
 - **Notificaciones** en la app (pedido aceptado, en camino, entregado…).
+- **Notificaciones push:** esos mismos avisos llegan al celular o la compu
+  aunque la app esté cerrada (app web, Chrome en Android y el iPhone con la
+  app en la pantalla de inicio). Se activan en Cuenta → *Avisos en este
+  dispositivo*. Ver "Notificaciones push" en `servidor/README.md`.
 
 **Productos y mapas**
 - **Varias fotos por producto** (hasta 4, con portada).
@@ -217,6 +221,21 @@ corre cada 15 segundos (`pedidos:vencer`). Se encarga de:
 
 Sin `schedule:work`, esos pedidos se quedan esperando para siempre. En el
 servidor y en Docker ya corre sola.
+
+**Notificaciones push (opcional):** para probarlas en tu PC:
+
+1. Crea las claves con `php artisan push:claves` y copia las dos líneas a tu
+   `api/.env`.
+2. En **otra** terminal deja corriendo la cola, que es la que las manda:
+
+   ```
+   php artisan queue:work
+   ```
+
+En Windows, si sale *Unable to create the key*, a PHP le falta saber dónde
+está `openssl.cnf`. Antes del comando, en la misma terminal:
+`set OPENSSL_CONF=C:\laragonin\php\php-8.3.30-Win32-vs16-x64\extras\ssl\openssl.cnf`
+(con la carpeta de tu versión de PHP).
 
 ### 3.5 Correr la app en Chrome
 

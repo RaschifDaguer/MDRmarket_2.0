@@ -39,4 +39,18 @@ if [ "${TAREAS_AUTOMATICAS:-1}" != "0" ]; then
     ' &
 fi
 
+# Cola de trabajos: manda las notificaciones push (ver App\Jobs\EnviarPush)
+# sin que la API tenga que esperar a Google, Apple o Mozilla. Igual que las
+# tareas automáticas: corre como www-data, se apaga con TAREAS_AUTOMATICAS=0
+# y, si se cae, vuelve a arrancar. Cada hora se reinicia sola (--max-time) para
+# no acumular memoria.
+if [ "${TAREAS_AUTOMATICAS:-1}" != "0" ]; then
+    su -s /bin/sh www-data -c '
+        while true; do
+            /usr/local/bin/php /var/www/html/artisan queue:work --sleep=1 --tries=2 --max-time=3600 --memory=128 --quiet --no-interaction > /dev/null
+            sleep 2
+        done
+    ' &
+fi
+
 exec apache2-foreground

@@ -49,6 +49,7 @@ base va **antes** que el código.
 | `2026-11-16_plazos_de_pedidos.sql` | Sí (aplicado a mano en noviembre; el archivo se reconstruyó comparando con el servidor) |
 | `2026-11-18_bebidas_licorerias_farmacias_terminos.sql` | Sí |
 | `2026-11-30_vencimientos_y_bitacora.sql` | Sí, 30-nov-2026 |
+| `2026-12-05_notificaciones_push_web.sql` | No |
 
 Hasta el 30-nov-2026 estos archivos estaban en el repositorio
 `MDRmarket_2.0_docker`, que se usaba cuando la base estaba en Aiven.

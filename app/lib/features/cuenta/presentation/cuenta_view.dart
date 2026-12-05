@@ -10,6 +10,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../notificaciones/data/notificaciones_repository.dart';
 import '../../pedidos/data/pedidos_repository.dart';
 import 'widgets/seguridad_privacidad.dart';
+import '../../notificaciones/presentation/activar_notificaciones.dart';
 
 /// Pestaña "Cuenta" del cliente: sus datos, números, vistas (comercio y
 /// repartidor), direcciones, notificaciones, tema, ayuda y cerrar sesión.
@@ -111,6 +112,7 @@ class CuentaView extends ConsumerWidget {
                       ),
                       onTap: () => context.push('/notificaciones'),
                     ),
+                    const ActivarNotificaciones(separadorArriba: true),
                     const Divider(height: 1),
                     const SelectorTema(),
                     const Divider(height: 1),

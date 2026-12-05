@@ -83,6 +83,11 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@mdrmarket.sistemasunifranz.site}
       MAIL_FROM_NAME: MDR Market
+      # Notificaciones push en el navegador. Sin claves en .env la API funciona
+      # igual, sin notificaciones push. Ver "Notificaciones push" en servidor/README.md.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-https://mdrmarket.sistemasunifranz.site}
       MULTIMEDIA_MAX_MB: ${MULTIMEDIA_MAX_MB:-90}
       MULTIMEDIA_CUOTA_MB: ${MULTIMEDIA_CUOTA_MB:-300}
       MULTIMEDIA_RESERVA_MB: ${MULTIMEDIA_RESERVA_MB:-3072}

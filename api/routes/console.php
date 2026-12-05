@@ -7,6 +7,7 @@ use App\Support\Vencimientos;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Minishlink\WebPush\VAPID;
 
 // Pedidos que nadie atendió a tiempo: rechaza los nuevos que la tienda no
 // respondió, cancela los QR que no se pagaron y los listos que ningún
@@ -22,6 +23,22 @@ Artisan::command('pedidos:vencer', function () {
 
     return 0;
 })->purpose('Rechaza o cancela los pedidos que nadie atendió a tiempo');
+
+// Claves para las notificaciones push en el navegador (Web Push). Se crean UNA
+// sola vez y se copian al .env del servidor: si se cambian, los navegadores que
+// ya las activaron dejan de recibir hasta que abran la app de nuevo.
+//   php artisan push:claves
+Artisan::command('push:claves', function () {
+    $claves = VAPID::createVapidKeys();
+    $this->line('Copia estas dos líneas al .env (en el servidor: servidor/.env) y reinicia la API:');
+    $this->newLine();
+    $this->line('VAPID_PUBLIC_KEY='.$claves['publicKey']);
+    $this->line('VAPID_PRIVATE_KEY='.$claves['privateKey']);
+    $this->newLine();
+    $this->warn('La clave privada es secreta: no la subas al repositorio.');
+
+    return 0;
+})->purpose('Crea las claves para las notificaciones push en el navegador');
 
 // Documentos con vencimiento (licencia de conducir, SOAT, permisos de licorerías
 // y farmacias): avisa a quien le vencen pronto o ya vencieron y desconecta a los

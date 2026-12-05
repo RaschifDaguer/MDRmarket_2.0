@@ -23,4 +23,8 @@ SELECT '2026-11-18_bebidas_licorerias_farmacias_terminos.sql',
 UNION ALL
 SELECT '2026-11-30_vencimientos_y_bitacora.sql',
        (SELECT COUNT(*) > 0 FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bitacora_admin');
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bitacora_admin')
+UNION ALL
+SELECT '2026-12-05_notificaciones_push_web.sql',
+       (SELECT COUNT(*) > 0 FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dispositivo' AND COLUMN_NAME = 'clave_p256dh');
