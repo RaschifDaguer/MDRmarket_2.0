@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\NegocioController;
 use App\Http\Controllers\Api\NotificacionController;
 use App\Http\Controllers\Api\PedidoController;
 use App\Http\Controllers\Api\PerfilController;
+use App\Http\Controllers\Api\PushController;
 use App\Http\Controllers\Api\RastreoController;
 use App\Http\Controllers\Api\Repartidor;
 use App\Http\Controllers\Api\RepartidorController;
@@ -99,6 +100,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('repartidor/entregas', [Repartidor\PedidoController::class, 'entregas']);
     Route::get('repartidor/ganancias', [Repartidor\GananciaController::class, 'index']);
     Route::get('notificaciones', [NotificacionController::class, 'index']);
+    // Notificaciones push en el navegador: clave del servidor para activarlas.
+    Route::get('push/clave', [PushController::class, 'clave']);
     Route::get('motivos-reporte', [ReporteProblemaController::class, 'motivos']);
     Route::get('multimedia', [MultimediaController::class, 'index']);
     // Rastreo en el mapa: la app lo consulta cada pocos segundos (límite general).
@@ -148,6 +151,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('repartidor/meta', [Repartidor\GananciaController::class, 'meta']);
         Route::post('notificaciones/leidas', [NotificacionController::class, 'todasLeidas']);
         Route::post('notificaciones/{id}/leida', [NotificacionController::class, 'leida'])->whereNumber('id');
+        // Activar o desactivar las notificaciones push en este navegador.
+        Route::post('push/dispositivos', [PushController::class, 'guardar']);
+        Route::delete('push/dispositivos', [PushController::class, 'borrar']);
         Route::post('pedidos/{pedido}/reportes', [ReporteProblemaController::class, 'store']);
     });
 

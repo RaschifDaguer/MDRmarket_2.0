@@ -196,3 +196,34 @@ envía por HTTPS (Brevo o Resend) en vez de SMTP.
 
 Sin estos datos, `MAIL_MAILER` queda en `log`: la API funciona igual, pero los
 correos no salen (solo se anotan en el registro).
+
+## Notificaciones push
+
+Cada aviso de la app (pedido nuevo, en camino, entregado…) también llega como
+notificación al celular o la compu, aunque la app esté cerrada. Funciona en la
+app web: Chrome o Edge en la compu, Chrome en Android y el iPhone con la app
+agregada a la pantalla de inicio (iOS 16.4 o más nuevo). No hace falta cuenta
+de Google ni de Apple: el servidor usa sus propias claves (VAPID).
+
+Para activarlas (una sola vez; la base va antes que el código):
+
+1. Aplicar `base_de_datos/cambios/2026-12-05_notificaciones_push_web.sql`
+   (ver `base_de_datos/cambios/README.md`) y `sudo ./actualizar.sh`.
+2. Crear las claves:
+
+   ```bash
+   sudo docker compose exec api php artisan push:claves
+   ```
+
+3. Copiar las dos líneas que muestra (`VAPID_PUBLIC_KEY=...` y
+   `VAPID_PRIVATE_KEY=...`) al final de `servidor/.env`.
+4. `sudo docker compose up -d api`.
+
+Para comprobarlo: en la app, **Cuenta → Avisos en este dispositivo** tiene que
+aparecer (si no aparece, la API no tiene las claves).
+
+- **No cambiar las claves después:** los navegadores que ya las activaron dejan
+  de recibir hasta que la persona abra la app (ahí se renuevan solas).
+- La clave privada es secreta, como las demás de `servidor/.env`.
+- Los avisos salen por una cola que corre sola dentro del contenedor de la API
+  (`queue:work`, ver `api/docker/entrypoint.sh`).

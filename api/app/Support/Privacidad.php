@@ -14,9 +14,9 @@ use App\Models\Configuracion;
  */
 class Privacidad
 {
-    public const VERSION = '2026-11-30';
+    public const VERSION = '2026-12-05';
 
-    public const ACTUALIZADO = '30 de noviembre de 2026';
+    public const ACTUALIZADO = '5 de diciembre de 2026';
 
     public static function datos(): array
     {
@@ -63,7 +63,9 @@ class Privacidad
                     'Si eres repartidor: tu vehículo (tipo, placa y RUAT si los necesita), fotos del vehículo, las fotos '
                     .'de tu carnet, una selfie, tu licencia de conducir y el SOAT si tu vehículo lo necesita.',
                     'Datos técnicos: la dirección IP de cada solicitud (para frenar ataques y abusos) y el nombre del '
-                    .'dispositivo con el que abriste tu sesión.',
+                    .'dispositivo con el que abriste tu sesión. Si activas las notificaciones en un navegador, también '
+                    .'la dirección que ese navegador nos da para enviárselas y el nombre del navegador (ej. "Chrome en '
+                    .'Android"); se borran al desactivarlas, al cerrar sesión o al eliminar tu cuenta.',
                 ],
             ],
             [
@@ -90,7 +92,8 @@ class Privacidad
                     .'repartidor pide el carnet al entregarlos.',
                     'Para la seguridad de todos: limitar los intentos de inicio de sesión, evitar pedidos falsos y revisar '
                     .'los reportes.',
-                    'Para enviarte avisos sobre tus pedidos y tu cuenta, y el código para recuperar tu contraseña.',
+                    'Para enviarte avisos sobre tus pedidos y tu cuenta (dentro de la app y, si las activas, como '
+                    .'notificaciones en tu celular o computadora), y el código para recuperar tu contraseña.',
                 ],
             ],
             [
@@ -106,6 +109,9 @@ class Privacidad
                     .'mapas de Google Maps u OpenStreetMap, el cálculo de rutas y direcciones de OpenStreetMap (OSRM y '
                     .'Nominatim, que reciben solo coordenadas, no tu nombre) y el servicio de correo que envía el código '
                     .'para recuperar la contraseña.',
+                    'Si activas las notificaciones, cada aviso viaja cifrado por el servicio de notificaciones de tu '
+                    .'navegador (Google, Apple, Mozilla o Microsoft, según cuál uses): ese servicio lo entrega, pero no '
+                    .'puede leerlo.',
                     'No vendemos ni alquilamos tus datos a nadie. Solo los entregaríamos a una autoridad si una ley o una '
                     .'orden judicial nos obliga.',
                 ],

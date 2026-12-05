@@ -36,6 +36,17 @@ return [
         'agente' => env('MAPAS_AGENTE', 'MDRMarket/1.2 (+'.env('APP_URL', 'https://mdrmarket.sistemasunifranz.site').')'),
     ],
 
+    // Notificaciones push en el navegador (Web Push, ver App\Support\PushWeb).
+    // Las claves se crean UNA vez con `php artisan push:claves` y se copian al
+    // .env; sin ellas la API funciona igual, solo que sin notificaciones push.
+    // El contacto lo piden Google, Apple y Mozilla por si hay que avisar algo
+    // (Apple exige que sea https:// o mailto:).
+    'webpush' => [
+        'clave_publica' => env('VAPID_PUBLIC_KEY'),
+        'clave_privada' => env('VAPID_PRIVATE_KEY'),
+        'contacto' => env('VAPID_SUBJECT', 'https://mdrmarket.sistemasunifranz.site'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
