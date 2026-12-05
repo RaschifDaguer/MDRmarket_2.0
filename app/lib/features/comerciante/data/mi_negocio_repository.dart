@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -244,6 +246,51 @@ class MiNegocioRepository {
         return Pedido.fromJson(r.data as Map<String, dynamic>);
       });
 
+  // ----- Cobro con QR (los clientes le pagan directo a su cuenta) -----
+
+  /// La imagen de su QR de cobro (PNG, privada).
+  Future<Uint8List> qrCobro(int negocioId) => _llamar(() async {
+    final r = await _dio.get<List<int>>(
+      '/negocios/$negocioId/qr-cobro',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(r.data ?? const []);
+  });
+
+  /// Sube (o cambia) el QR de cobro de su banco y a nombre de quién sale.
+  Future<Negocio> guardarQr(int negocioId, ArchivoElegido imagen, {required String titular, String? banco}) =>
+      _llamar(() async {
+        final r = await _dio.post(
+          '/negocios/$negocioId/qr-cobro',
+          data: FormData.fromMap({
+            'imagen': MultipartFile.fromBytes(imagen.bytes, filename: imagen.nombre),
+            'titular': titular.trim(),
+            'banco': banco?.trim() ?? '',
+          }),
+        );
+        return Negocio.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  /// Deja de recibir pagos con QR (la API no deja si hay pedidos esperando el pago).
+  Future<Negocio> quitarQr(int negocioId) => _llamar(() async {
+    final r = await _dio.delete('/negocios/$negocioId/qr-cobro');
+    return Negocio.fromJson(r.data as Map<String, dynamic>);
+  });
+
+  /// Revisó el comprobante: [llego] el dinero a su cuenta (acepta el pedido)
+  /// o no (con el [motivo] que verá el cliente).
+  Future<Pedido> revisarPago(int negocioId, int pedidoId, {required bool llego, String? motivo}) => _llamar(() async {
+    final r = await _dio.post('/negocios/$negocioId/pedidos/$pedidoId/pago', data: {'llego': llego, 'motivo': ?motivo});
+    return Pedido.fromJson(r.data as Map<String, dynamic>);
+  });
+
+  /// Pedido cancelado con el pago enviado: ya le [devuelto] el dinero al
+  /// cliente, o el pago nunca le llegó.
+  Future<Pedido> devolucion(int negocioId, int pedidoId, {required bool devuelto}) => _llamar(() async {
+    final r = await _dio.post('/negocios/$negocioId/pedidos/$pedidoId/devolucion', data: {'devuelto': devuelto});
+    return Pedido.fromJson(r.data as Map<String, dynamic>);
+  });
+
   // ----- Compras y gastos -----
 
   Future<Pagina<Registro>> registros(int negocioId, {String? tipo, int pagina = 1}) => _llamar(() async {
@@ -365,6 +412,11 @@ final semanaNegocioProvider = FutureProvider.family<Reporte, int>((ref, negocioI
   final hoy = DateTime.now();
   return ref.watch(miNegocioRepositoryProvider).reporte(negocioId, hoy.subtract(const Duration(days: 6)), hoy, 'dia');
 });
+
+/// Imagen del QR de cobro de la tienda. [actualizado] cambia al subir otro: así se vuelve a pedir.
+final miQrCobroProvider = FutureProvider.autoDispose.family<Uint8List, ({int negocioId, DateTime? actualizado})>(
+  (ref, q) => ref.watch(miNegocioRepositoryProvider).qrCobro(q.negocioId),
+);
 
 /// Documentos del dueño del negocio (para "Más · Documentos").
 final documentosNegocioProvider = FutureProvider<List<DocumentoSubido>>(

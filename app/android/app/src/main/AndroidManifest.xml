@@ -12,13 +12,19 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Para que se vea la notificación del reparto (Android 13 en adelante). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Guardar en la galería el QR de la tienda para pagarlo desde la app del
+         banco (paquete gal). Solo hace falta hasta Android 10. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
 
     <!-- La versión final solo habla por https (la API del servidor). El permiso
          para http:// (API en tu PC) está solo en src/debug/AndroidManifest.xml. -->
     <application
         android:label="MDR Market"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

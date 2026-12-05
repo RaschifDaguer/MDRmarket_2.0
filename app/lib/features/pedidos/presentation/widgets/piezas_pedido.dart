@@ -161,12 +161,16 @@ class DetalleMontos extends StatelessWidget {
                 Icon(Icons.payments_outlined, size: 18, color: c.onSurfaceVariant),
                 const SizedBox(width: AppEspacios.xs),
                 Text(pedido.metodoPagoTexto, style: textos.bodySmall),
-                const Spacer(),
+                const SizedBox(width: AppEspacios.s),
+                // Cómo va el pago (puede ser largo: "Comprobante en revisión"), a la derecha.
                 if (pedido.estadoPagoTexto case final estadoPago?)
-                  Text(
-                    estadoPago,
-                    key: const Key('estado-pago'),
-                    style: textos.bodySmall?.copyWith(color: pedido.estadoPago == 'pagado' ? c.primary : c.tertiary),
+                  Expanded(
+                    child: Text(
+                      estadoPago,
+                      key: const Key('estado-pago'),
+                      textAlign: TextAlign.end,
+                      style: textos.bodySmall?.copyWith(color: pedido.estadoPago == 'pagado' ? c.primary : c.tertiary),
+                    ),
                   ),
               ],
             ),
@@ -185,9 +189,9 @@ class _Monto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(children: [Text(texto), const Spacer(), Text(Formato.bs(valor))]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(children: [Text(texto), const Spacer(), Text(Formato.bs(valor))]),
+  );
 }
 
 class _CalificarItem extends StatelessWidget {

@@ -4,11 +4,24 @@ import 'package:flutter/material.dart';
 
 /// "Acepta en 0:42": cuánto le queda a la tienda para aceptar un pedido nuevo
 /// (después se rechaza solo). Se actualiza cada segundo; es solo texto, así
-/// que no choca con "reducir movimiento".
+/// que no choca con "reducir movimiento". Los textos cambian para otros
+/// plazos (ej. "Tienes 9:41 para pagar").
 class CuentaRegresiva extends StatefulWidget {
-  const CuentaRegresiva({super.key, required this.hasta, this.compacta = false});
+  const CuentaRegresiva({
+    super.key,
+    required this.hasta,
+    this.compacta = false,
+    this.antes = 'Acepta en',
+    this.despues = ' o se rechaza solo',
+    this.alVencer = 'Se acabó el tiempo: se rechazará solo',
+  });
 
   final DateTime hasta;
+
+  /// "[antes] 0:42[despues]" (sin [despues] si es compacta); [alVencer] cuando llega a cero.
+  final String antes;
+  final String despues;
+  final String alVencer;
 
   /// En la tarjeta de la lista: una línea chica.
   final bool compacta;
@@ -52,8 +65,8 @@ class _CuentaRegresivaState extends State<CuentaRegresiva> {
     final urgente = falta.inSeconds < 15;
     final color = urgente ? c.error : c.onSurface;
     final texto = vencido
-        ? 'Se acabó el tiempo: se rechazará solo'
-        : 'Acepta en ${CuentaRegresiva.texto(falta)}${widget.compacta ? '' : ' o se rechaza solo'}';
+        ? widget.alVencer
+        : '${widget.antes} ${CuentaRegresiva.texto(falta)}${widget.compacta ? '' : widget.despues}';
 
     return Semantics(
       liveRegion: !widget.compacta,

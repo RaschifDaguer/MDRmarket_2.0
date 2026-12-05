@@ -31,6 +31,7 @@ import '../../features/comerciante/presentation/registros_screen.dart';
 import '../../features/inicio/presentation/inicio_screen.dart';
 import '../../features/pedidos/presentation/checkout_screen.dart';
 import '../../features/pedidos/presentation/pago_qr_screen.dart';
+import '../../features/comerciante/presentation/cobro_qr_screen.dart';
 import '../../features/pedidos/presentation/pedido_screen.dart';
 import '../../features/repartidor/presentation/entregar_pin_screen.dart';
 import '../../features/repartidor/presentation/navegacion_screen.dart';
@@ -168,6 +169,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/negocio/perfil', builder: (_, _) => const PerfilNegocioScreen()),
       GoRoute(path: '/negocio/horario', builder: (_, _) => const HorarioScreen()),
       GoRoute(path: '/negocio/documentos', builder: (_, _) => const DocumentosNegocioScreen()),
+      GoRoute(path: '/negocio/cobro-qr', builder: (_, _) => const CobroQrScreen()),
     ],
   );
 

@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mdrmarket/app.dart';
 import 'package:mdrmarket/core/router/app_router.dart';
+import 'package:mdrmarket/core/widgets/widgets.dart';
 import 'package:mdrmarket/features/carrito/presentation/carrito_controller.dart';
 import 'package:mdrmarket/features/catalogo/presentation/catalogo_view.dart';
 import 'package:mdrmarket/features/pedidos/domain/pedido.dart';
 import 'package:mdrmarket/features/pedidos/presentation/pedido_screen.dart';
+import 'package:mdrmarket/features/pedidos/presentation/pago_qr_screen.dart';
 
 import 'falsos.dart';
 
@@ -17,7 +19,9 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(retry: (_, _) => null, overrides: overrides.cast(), child: const MdrMarketApp()));
+    await tester.pumpWidget(
+      ProviderScope(retry: (_, _) => null, overrides: overrides.cast(), child: const MdrMarketApp()),
+    );
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -32,8 +36,12 @@ void main() {
   testWidgets('el catálogo muestra productos, ofertas y filtra por categoría', (tester) async {
     final catalogo = CatalogoFalso();
     // En tablet: entran todas las categorías y la grilla tiene varias columnas.
-    await abrirConFalsos(tester, const CatalogoView(),
-        overrides: overridesFalsos(usuario: cliente, catalogo: catalogo), tamano: const Size(1024, 900));
+    await abrirConFalsos(
+      tester,
+      const CatalogoView(),
+      overrides: overridesFalsos(usuario: cliente, catalogo: catalogo),
+      tamano: const Size(1024, 900),
+    );
 
     expect(find.text('Pollo a la broaster'), findsOneWidget);
     expect(find.text('Jarabe para la tos'), findsOneWidget);
@@ -54,8 +62,11 @@ void main() {
     await abrirApp(tester, overridesFalsos(usuario: cliente, pedidos: pedidos));
 
     // 1. Inicio → "Todos los productos" (debajo de categorías, tiendas y ofertas) → detalle.
-    await tester.scrollUntilVisible(find.byKey(const Key('producto-10')), 400,
-        scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('producto-10')),
+      400,
+      scrollable: find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('producto-10')));
     await esperar(tester);
@@ -112,10 +123,23 @@ void main() {
     await cerrar(tester);
   });
 
-  testWidgets('pagar con QR: solo efectivo o QR, se simula el cobro y sigue al pedido', (tester) async {
+  testWidgets('pagar con QR: al QR de la tienda, se envía el comprobante y la tienda lo revisa', (tester) async {
     final pedidos = PedidosFalso();
-    await abrirApp(tester, overridesFalsos(usuario: cliente, pedidos: pedidos));
-    ProviderScope.containerOf(tester.element(find.byType(MdrMarketApp))).read(carritoProvider.notifier).agregar(pollo, 1);
+    final guardados = <String>[];
+    await abrirApp(
+      tester,
+      overridesFalsos(
+        usuario: cliente,
+        pedidos: pedidos,
+        guardarImagen: (_, nombre) async {
+          guardados.add(nombre);
+          return 'QR guardado en tu galería';
+        },
+      ),
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(MdrMarketApp)),
+    ).read(carritoProvider.notifier).agregar(pollo, 1);
     final router = ProviderScope.containerOf(tester.element(find.byType(MdrMarketApp))).read(routerProvider);
     router.push('/checkout');
     await esperar(tester);
@@ -132,29 +156,61 @@ void main() {
     await esperar(tester);
     expect(pedidos.creado!.metodoPago, 'qr');
 
-    // Se abre el cobro: el QR y el aviso de que es de prueba.
+    // Se abre el pago: el QR de la tienda, a nombre de quién sale y el plazo.
     expect(find.byKey(const Key('qr-pago')), findsOneWidget);
-    expect(find.text('Pago de prueba: no se cobra dinero real'), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('simular-pago')));
-    await tester.tap(find.byKey(const Key('simular-pago')));
+    expect(find.text('A nombre de Marta Rojas · Banco de prueba'), findsOneWidget);
+    expect(find.byKey(const Key('cuenta-regresiva')), findsOneWidget);
+
+    // Lo guarda para subirlo en la app de su banco.
+    await tester.ensureVisible(find.byKey(const Key('guardar-qr')));
+    await tester.tap(find.byKey(const Key('guardar-qr')));
+    await tester.pump();
+    expect(guardados, ['qr-pedido-42']);
+    expect(find.text('QR guardado en tu galería'), findsOneWidget);
+    // Se va el aviso (si no, tapa el botón de abajo).
+    await tester.pump(const Duration(seconds: 5));
+
+    // Sin la captura del comprobante no se envía.
+    await tester.ensureVisible(find.byKey(const Key('enviar-comprobante')));
+    expect(tester.widget<BotonPrincipal>(find.byKey(const Key('enviar-comprobante'))).onPressed, isNull);
+    await tester.ensureVisible(find.byKey(const Key('elegir-comprobante')));
+    await tester.tap(find.byKey(const Key('elegir-comprobante')));
+    await tester.pump();
+    expect(find.byKey(const Key('vista-comprobante')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('campo-numero-operacion')), 'OP123');
+    await tester.dragUntilVisible(
+      find.byKey(const Key('enviar-comprobante')),
+      find.descendant(of: find.byType(PagoQrScreen), matching: find.byType(ListView)),
+      const Offset(0, -300),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('enviar-comprobante')));
     await esperar(tester);
 
-    expect(pedidos.pagosQr, 1);
-    expect(find.byKey(const Key('cobro-realizado')), findsOneWidget);
-    expect(find.textContaining('Cobro realizado'), findsWidgets);
+    expect(pedidos.comprobantes, [(42, 'OP123')]);
+    expect(find.byKey(const Key('pago-en-revision')), findsOneWidget);
+    expect(find.text('Número de operación: OP123'), findsOneWidget);
 
-    // Continúa al pedido, ya pagado.
+    // Vuelve al pedido: la tienda está revisando el pago.
+    await tester.ensureVisible(find.text('Ver mi pedido'));
     await tester.tap(find.text('Ver mi pedido'));
     await esperar(tester);
     expect(find.byType(PedidoScreen), findsOneWidget);
+    expect(find.byKey(const Key('pago-revisando')), findsOneWidget);
     expect(find.byKey(const Key('falta-pagar-qr')), findsNothing);
     expect(tester.takeException(), isNull);
     await cerrar(tester);
   });
 
   testWidgets('el pedido con QR sin pagar ofrece pagarlo', (tester) async {
-    final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(metodoPago: 'qr', acciones: const [EstadoPedido.cancelado]));
-    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    final pedidos = PedidosFalso(
+      pedidoActual: pedidoDeEjemplo(metodoPago: 'qr', acciones: const [EstadoPedido.cancelado]),
+    );
+    await abrirConFalsos(
+      tester,
+      PedidoScreen(pedidoId: 42),
+      overrides: overridesFalsos(usuario: cliente, pedidos: pedidos),
+    );
 
     expect(find.byKey(const Key('falta-pagar-qr')), findsOneWidget);
     expect(find.byKey(const Key('pagar-qr')), findsOneWidget);
@@ -183,11 +239,18 @@ void main() {
 
   testWidgets('cancelar un pedido pendiente', (tester) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(acciones: const [EstadoPedido.cancelado]));
-    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    await abrirConFalsos(
+      tester,
+      PedidoScreen(pedidoId: 42),
+      overrides: overridesFalsos(usuario: cliente, pedidos: pedidos),
+    );
 
     expect(find.text('4821'), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('cancelar-pedido')), 300,
-        scrollable: find.descendant(of: find.byType(PedidoScreen), matching: find.byType(Scrollable)).first);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('cancelar-pedido')),
+      300,
+      scrollable: find.descendant(of: find.byType(PedidoScreen), matching: find.byType(Scrollable)).first,
+    );
     await tester.tap(find.byKey(const Key('cancelar-pedido')));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Sí, cancelar'));
@@ -201,7 +264,11 @@ void main() {
 
   testWidgets('un pedido entregado se puede calificar', (tester) async {
     final pedidos = PedidosFalso(pedidoActual: pedidoDeEjemplo(estado: EstadoPedido.entregado));
-    await abrirConFalsos(tester, PedidoScreen(pedidoId: 42), overrides: overridesFalsos(usuario: cliente, pedidos: pedidos));
+    await abrirConFalsos(
+      tester,
+      PedidoScreen(pedidoId: 42),
+      overrides: overridesFalsos(usuario: cliente, pedidos: pedidos),
+    );
 
     expect(find.byKey(const Key('calificar-negocio')), findsOneWidget);
     // Más abajo (arriba están calificar al repartidor y "¿Todo llegó como esperabas?").

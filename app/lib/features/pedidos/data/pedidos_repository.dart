@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/archivos/archivo_elegido.dart';
 import '../../../core/maps/coordenada.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
@@ -90,10 +93,30 @@ class PedidosRepository {
     return Pedido.fromJson(r.data as Map<String, dynamic>);
   });
 
-  /// "Simular pago": procesa el cobro con QR (de prueba, no mueve dinero real).
-  Future<Pedido> pagarQr(int id) => _llamar(() async {
-    final r = await _dio.post('/pedidos/$id/pago-qr');
+  // ----- Pago con QR (el cliente le paga directo a la tienda) -----
+
+  /// QR de cobro de la tienda para pagar el pedido (PNG). Solo mientras falta pagarlo.
+  Future<Uint8List> qrCobro(int id) => _bytes('/pedidos/$id/qr-cobro');
+
+  /// Foto del comprobante que envió el cliente (la ven él y la tienda).
+  Future<Uint8List> comprobante(int id) => _bytes('/pedidos/$id/comprobante');
+
+  /// Envía la captura del comprobante y, si lo escribió, el número de operación.
+  Future<Pedido> enviarComprobante(int id, ArchivoElegido foto, {String? numeroOperacion}) => _llamar(() async {
+    final r = await _dio.post(
+      '/pedidos/$id/comprobante',
+      data: FormData.fromMap({
+        'imagen': MultipartFile.fromBytes(foto.bytes, filename: foto.nombre),
+        if (numeroOperacion != null && numeroOperacion.trim().isNotEmpty) 'numero_operacion': numeroOperacion.trim(),
+      }),
+    );
     return Pedido.fromJson(r.data as Map<String, dynamic>);
+  });
+
+  /// Una imagen privada (se pide con la sesión, no por URL pública).
+  Future<Uint8List> _bytes(String ruta) => _llamar(() async {
+    final r = await _dio.get<List<int>>(ruta, options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(r.data ?? const []);
   });
 
   /// Crea o edita la reseña del usuario (una por producto o negocio).
@@ -209,6 +232,16 @@ final pedidosRepositoryProvider = Provider<PedidosRepository>((ref) {
 final misPedidosProvider = FutureProvider<Pagina<Pedido>>((ref) => ref.watch(pedidosRepositoryProvider).misPedidos());
 
 final pedidoProvider = FutureProvider.family<Pedido, int>((ref, id) => ref.watch(pedidosRepositoryProvider).pedido(id));
+
+/// QR de la tienda para pagar un pedido (imagen privada).
+final qrCobroPedidoProvider = FutureProvider.autoDispose.family<Uint8List, int>(
+  (ref, id) => ref.watch(pedidosRepositoryProvider).qrCobro(id),
+);
+
+/// Foto del comprobante de un pedido. [subido] cambia si envía otro: así se vuelve a pedir.
+final comprobantePedidoProvider = FutureProvider.autoDispose.family<Uint8List, ({int pedidoId, DateTime? subido})>(
+  (ref, c) => ref.watch(pedidosRepositoryProvider).comprobante(c.pedidoId),
+);
 
 /// Rastreo de un pedido. La pantalla lo vuelve a pedir cada pocos segundos.
 final seguimientoProvider = FutureProvider.family<Seguimiento, int>(

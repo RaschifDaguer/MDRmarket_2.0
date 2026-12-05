@@ -12,6 +12,13 @@ final elegirArchivoProvider = Provider<Future<ArchivoElegido?> Function({bool ca
       ({bool camara = false, bool frontal = false}) => elegirFoto(camara: camara, frontal: frontal),
 );
 
+/// Elegir una captura que tiene que leerse bien (un comprobante, un código QR):
+/// casi sin achicarla. Es un provider para cambiarlo en las pruebas.
+final elegirCapturaProvider = Provider<Future<ArchivoElegido?> Function()>(
+  (ref) =>
+      () => elegirFoto(nitida: true),
+);
+
 /// Recuadro para elegir una foto. Vacío muestra un ícono y [texto]; con foto
 /// muestra la vista previa y un botón para cambiarla. [error] se ve en rojo debajo.
 /// Con [selfie] abre la cámara delantera en vez de la galería (así la foto de

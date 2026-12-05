@@ -106,7 +106,9 @@ class _Fila extends ConsumerWidget {
           }
           ref.invalidate(notificacionesProvider);
         }
-        if (aviso.pedidoId != null && context.mounted) context.push('/pedido/${aviso.pedidoId}');
+        // La tienda abre su pantalla del pedido (ahí confirma un pago, por ejemplo).
+        final ruta = aviso.ruta ?? (aviso.pedidoId == null ? null : '/pedido/${aviso.pedidoId}');
+        if (ruta != null && ruta != '/notificaciones' && context.mounted) context.push(ruta);
       },
     );
   }

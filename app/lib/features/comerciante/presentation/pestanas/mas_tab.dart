@@ -82,6 +82,15 @@ class MasTab extends ConsumerWidget {
       ),
       (Icons.schedule, 'Horario', resumenHorario(negocio.horarios), '/negocio/horario', null),
       (
+        Icons.qr_code_2,
+        'Cobro con QR',
+        negocio.qrCobro == null
+            ? 'Sube el QR de tu banco para que te paguen con QR'
+            : 'A nombre de ${negocio.qrCobro!.titular}',
+        '/negocio/cobro-qr',
+        negocio.qrCobro == null ? null : Icon(Icons.check_circle, color: c.primary),
+      ),
+      (
         Icons.star_outline_rounded,
         'Calificaciones',
         negocio.totalResenas == 0

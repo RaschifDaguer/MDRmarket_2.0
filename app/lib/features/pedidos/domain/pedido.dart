@@ -100,6 +100,70 @@ class MiResena {
   );
 }
 
+/// Pago con QR de un pedido: el cliente le paga a la tienda con el QR de su
+/// banco y envía el comprobante; la tienda confirma que le llegó.
+class PagoQr {
+  const PagoQr({
+    this.titular,
+    this.banco,
+    this.tieneComprobante = false,
+    this.comprobanteSubido,
+    this.numeroOperacion,
+    this.motivoRechazo,
+    this.confirmado,
+    this.enviados = 0,
+    this.maximo = 3,
+    this.pagarAntes,
+    this.devuelto,
+  });
+
+  /// A nombre de quién sale el QR de la tienda (el cliente lo compara con su banco).
+  final String? titular;
+  final String? banco;
+
+  /// El cliente ya envió la foto del comprobante (se pide aparte, es privada).
+  final bool tieneComprobante;
+  final DateTime? comprobanteSubido;
+
+  /// Número de operación del banco, si el cliente lo escribió.
+  final String? numeroOperacion;
+
+  /// Por qué la tienda no confirmó el último comprobante (null si no lo rechazó).
+  final String? motivoRechazo;
+
+  /// Cuándo la tienda confirmó que el pago le llegó.
+  final DateTime? confirmado;
+
+  /// Comprobantes enviados y cuántos se pueden enviar como mucho.
+  final int enviados;
+  final int maximo;
+
+  /// Hasta cuándo tiene el cliente para pagar y enviar el comprobante.
+  final DateTime? pagarAntes;
+
+  /// Cuándo la tienda marcó la devolución (devuelto o "no llegó").
+  final DateTime? devuelto;
+
+  /// Ya usó todos los intentos: tiene que hablar con la tienda o cancelar.
+  bool get sinIntentos => enviados >= maximo;
+
+  int get intentosQuedan => (maximo - enviados).clamp(0, maximo);
+
+  factory PagoQr.fromJson(Map<String, dynamic> json) => PagoQr(
+    titular: json['titular'] as String?,
+    banco: json['banco'] as String?,
+    tieneComprobante: json['tiene_comprobante'] == true,
+    comprobanteSubido: Formato.fechaDe(json['comprobante_subido_en']),
+    numeroOperacion: json['numero_operacion'] as String?,
+    motivoRechazo: json['motivo_rechazo'] as String?,
+    confirmado: Formato.fechaDe(json['confirmado_en']),
+    enviados: (json['comprobantes_enviados'] as num?)?.toInt() ?? 0,
+    maximo: (json['maximo_comprobantes'] as num?)?.toInt() ?? 3,
+    pagarAntes: Formato.fechaDe(json['pagar_antes']),
+    devuelto: Formato.fechaDe(json['devuelto_en']),
+  );
+}
+
 class Pedido {
   const Pedido({
     required this.id,
@@ -190,12 +254,13 @@ class Pedido {
   final int? repartidorId;
   final MiResena? resenaRepartidor;
 
-  /// pendiente, pagado o reembolsado (devuelto al cancelar un pedido pagado con QR).
+  /// pendiente, en_revision (envió el comprobante), pagado, por_devolver (se
+  /// canceló ya pagado), reembolsado (la tienda lo devolvió) o fallido (la
+  /// tienda dice que el pago no le llegó).
   final String estadoPago;
 
-  /// Lo que va dentro del QR de cobro (simulado). Solo lo recibe el comprador
-  /// de un pedido con QR: es la dirección de la pasarela de prueba.
-  final String? pagoQr;
+  /// Datos del pago con QR. Lo reciben el cliente y la tienda (no el repartidor).
+  final PagoQr? pagoQr;
 
   /// PIN de 4 números. Solo lo ve el comprador.
   final String? codigoEntrega;
@@ -274,14 +339,27 @@ class Pedido {
     _ => 'Efectivo al recibir',
   };
 
-  /// Pedido con QR que todavía no se pagó (y sigue activo): el negocio lo
-  /// acepta recién cuando se pague.
-  bool get esperandoPagoQr => metodoPago == 'qr' && estadoPago == 'pendiente' && !estado.fallido;
+  /// Pedido con QR todavía sin pago confirmado (y sigue activo): la tienda lo
+  /// acepta recién cuando confirma el pago.
+  bool get esperandoPagoQr =>
+      metodoPago == 'qr' && (estadoPago == 'pendiente' || estadoPago == 'en_revision') && !estado.fallido;
+
+  /// Falta que el cliente pague y envíe el comprobante.
+  bool get faltaPagarQr => esperandoPagoQr && estadoPago == 'pendiente';
+
+  /// El cliente envió el comprobante: la tienda tiene que revisarlo.
+  bool get pagoEnRevision => esperandoPagoQr && estadoPago == 'en_revision';
+
+  /// Se canceló con el pago enviado: la tienda tiene que devolverlo.
+  bool get pagoPorDevolver => estadoPago == 'por_devolver';
 
   /// Cómo va el pago, para mostrarlo junto al método (null si no hay nada que decir).
   String? get estadoPagoTexto => switch (estadoPago) {
     'pagado' => 'Pagado',
+    'por_devolver' => 'Pago por devolver',
     'reembolsado' => 'Devuelto',
+    'fallido' => 'La tienda dice que el pago no llegó',
+    'en_revision' when esperandoPagoQr => 'Comprobante en revisión',
     _ => esperandoPagoQr ? 'Esperando el pago' : null,
   };
 
@@ -323,7 +401,7 @@ class Pedido {
           ? MiResena.fromJson(resenas!['repartidor'] as Map<String, dynamic>)
           : null,
       estadoPago: (json['estado_pago'] as String?) ?? 'pendiente',
-      pagoQr: (json['pago_qr'] as Map?)?['contenido'] as String?,
+      pagoQr: json['pago_qr'] is Map ? PagoQr.fromJson(json['pago_qr'] as Map<String, dynamic>) : null,
       codigoEntrega: json['codigo_entrega'] as String?,
       distanciaKm: (json['distancia_km'] as num?)?.toDouble(),
       motivoCancelacion: json['motivo_cancelacion'] as String?,

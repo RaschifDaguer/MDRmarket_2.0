@@ -15,6 +15,7 @@ class Tienda {
     this.telefono,
     this.direccion,
     this.abierto = true,
+    this.aceptaQr = false,
     this.rating,
     this.totalResenas = 0,
     this.tiempoPreparacionMin,
@@ -33,6 +34,9 @@ class Tienda {
   final String? telefono;
   final String? direccion;
   final bool abierto;
+
+  /// Subió su QR de cobro: se le puede pagar con QR.
+  final bool aceptaQr;
   final double? rating;
   final int totalResenas;
   final int? tiempoPreparacionMin;
@@ -62,6 +66,7 @@ class Tienda {
       telefono: json['telefono'] as String?,
       direccion: json['direccion'] as String?,
       abierto: json['abierto'] != false,
+      aceptaQr: json['acepta_qr'] == true,
       rating: (json['rating_promedio'] as num?)?.toDouble(),
       totalResenas: (json['total_resenas'] as num?)?.toInt() ?? 0,
       tiempoPreparacionMin: (json['tiempo_preparacion_min'] as num?)?.toInt(),

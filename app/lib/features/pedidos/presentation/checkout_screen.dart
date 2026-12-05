@@ -75,7 +75,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final cotizacion = await ref
           .read(pedidosRepositoryProvider)
           .cotizar(carrito.negocio.id, direccion.ubicacion, carrito.items.map((i) => i.producto.id).toList());
-      if (mounted && _direccion == direccion) setState(() => _cotizacion = cotizacion);
+      if (mounted && _direccion == direccion) {
+        setState(() {
+          _cotizacion = cotizacion;
+          // La tienda no recibe QR (o lo quitó): vuelve a efectivo.
+          if (!cotizacion.aceptaQr && _metodoPago == 'qr') _metodoPago = 'efectivo';
+        });
+      }
     } on ApiException catch (e) {
       if (mounted && _direccion == direccion) {
         setState(() => _errorEnvio = e.errorDe('latitud') ?? e.errorDe('negocio_id') ?? e.mensaje);
@@ -137,7 +143,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ref.invalidate(misPedidosProvider);
       router.go('/inicio');
       if (_metodoPago == 'qr') {
-        // Con QR se paga ahora: el negocio lo acepta recién cuando está pagado.
+        // Con QR se paga ahora (al QR de la tienda): la tienda lo acepta al confirmar el pago.
         router.push('/pedido/${pedido.id}');
         router.push('/pedido/${pedido.id}/pagar-qr');
       } else {
@@ -250,21 +256,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           RadioGroup<String>(
             groupValue: _metodoPago,
             onChanged: (v) => setState(() => _metodoPago = v ?? 'efectivo'),
-            // Solo efectivo o QR (el cobro con QR es de prueba: no mueve dinero real).
-            child: const Column(
+            // Solo efectivo o QR. Con QR se paga directo a la cuenta de la tienda:
+            // solo si la tienda subió su QR de cobro.
+            child: Column(
               children: [
-                RadioListTile(
+                const RadioListTile(
                   key: Key('pago-efectivo'),
                   value: 'efectivo',
                   title: Text('Efectivo al recibir'),
                   secondary: Icon(Icons.money),
                 ),
                 RadioListTile(
-                  key: Key('pago-qr'),
+                  key: const Key('pago-qr'),
                   value: 'qr',
-                  title: Text('Pago con QR'),
-                  subtitle: Text('Al confirmar te mostramos el QR para pagar'),
-                  secondary: Icon(Icons.qr_code_2),
+                  enabled: _cotizacion?.aceptaQr ?? false,
+                  title: const Text('Pago con QR'),
+                  subtitle: Text(
+                    _cotizacion == null || _cotizacion!.aceptaQr
+                        ? 'Pagas con el QR de la tienda y envías el comprobante'
+                        : 'Esta tienda todavía no recibe pagos con QR',
+                  ),
+                  secondary: const Icon(Icons.qr_code_2),
                 ),
               ],
             ),
