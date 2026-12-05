@@ -7,13 +7,14 @@ import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/domain/usuario.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../favoritos/presentation/favoritos_controller.dart';
 import '../../notificaciones/data/notificaciones_repository.dart';
 import '../../pedidos/data/pedidos_repository.dart';
 import 'widgets/seguridad_privacidad.dart';
 import '../../notificaciones/presentation/activar_notificaciones.dart';
 
 /// Pestaña "Cuenta" del cliente: sus datos, números, vistas (comercio y
-/// repartidor), direcciones, notificaciones, tema, ayuda y cerrar sesión.
+/// repartidor), favoritos, direcciones, notificaciones, tema, ayuda y cerrar sesión.
 class CuentaView extends ConsumerWidget {
   const CuentaView({super.key, required this.usuario});
 
@@ -25,6 +26,7 @@ class CuentaView extends ConsumerWidget {
     final c = Theme.of(context).colorScheme;
     final pedidos = ref.watch(misPedidosProvider).value;
     final direcciones = ref.watch(direccionesProvider).value;
+    final favoritos = ref.watch(favoritosProvider).value;
     final noLeidas = ref.watch(notificacionesProvider).value?.noLeidas ?? 0;
     final iniciales = [
       usuario.nombre,
@@ -80,6 +82,8 @@ class CuentaView extends ConsumerWidget {
                     ),
                     const SizedBox(width: AppEspacios.s),
                     _Numero(clave: 'numero-direcciones', valor: '${direcciones?.length ?? '–'}', texto: 'Direcciones'),
+                    const SizedBox(width: AppEspacios.s),
+                    _Numero(clave: 'numero-favoritos', valor: '${favoritos?.total ?? '–'}', texto: 'Favoritos'),
                   ],
                 ),
               ),
@@ -91,6 +95,15 @@ class CuentaView extends ConsumerWidget {
               Card(
                 child: Column(
                   children: [
+                    ListTile(
+                      key: const Key('cuenta-favoritos'),
+                      leading: const Icon(Icons.favorite_border),
+                      title: const Text('Mis favoritos'),
+                      subtitle: const Text('Tiendas y productos que guardaste'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/favoritos'),
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       key: const Key('cuenta-direcciones'),
                       leading: const Icon(Icons.place_outlined),

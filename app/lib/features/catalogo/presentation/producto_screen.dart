@@ -7,6 +7,7 @@ import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../carrito/presentation/agregar_al_carrito.dart';
 import '../../carrito/presentation/carrito_controller.dart';
+import '../../favoritos/presentation/boton_favorito.dart';
 import '../data/catalogo_repository.dart';
 import '../domain/producto.dart';
 import 'widgets/tarjeta_resena.dart';
@@ -50,7 +51,10 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
 
         return Pantalla(
           titulo: p.nombre,
-          acciones: [_BotonCarrito(unidades: carrito?.unidades ?? 0)],
+          acciones: [
+            BotonFavorito.producto(p),
+            _BotonCarrito(unidades: carrito?.unidades ?? 0),
+          ],
           abajo: Padding(
             padding: const EdgeInsets.all(AppEspacios.m),
             child: Row(

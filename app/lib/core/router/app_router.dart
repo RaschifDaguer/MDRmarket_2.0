@@ -6,6 +6,7 @@ import '../../features/catalogo/presentation/buscar_view.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/catalogo/presentation/tiendas_view.dart';
 import '../../features/cuenta/presentation/direcciones_screen.dart';
+import '../../features/favoritos/presentation/favoritos_screen.dart';
 import '../../features/notificaciones/presentation/notificaciones_screen.dart';
 import '../../features/pedidos/presentation/pedido_enviado_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -148,6 +149,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => BuscarScreen(categoria: int.tryParse(s.uri.queryParameters['categoria'] ?? '')),
       ),
       GoRoute(path: '/direcciones', builder: (_, _) => const DireccionesScreen()),
+      GoRoute(path: '/favoritos', builder: (_, _) => const FavoritosScreen()),
       GoRoute(path: '/notificaciones', builder: (_, _) => const NotificacionesScreen()),
       // Chat del pedido (cliente, tienda y repartidor).
       GoRoute(

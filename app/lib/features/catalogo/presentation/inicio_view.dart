@@ -7,6 +7,7 @@ import '../../../core/theme/app_colores.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../auth/domain/usuario.dart';
+import '../../favoritos/presentation/favoritos_controller.dart';
 import '../../notificaciones/data/notificaciones_repository.dart';
 import '../../pedidos/data/pedidos_repository.dart';
 import '../data/catalogo_repository.dart';
@@ -15,9 +16,9 @@ import '../domain/tienda.dart';
 import 'catalogo_view.dart';
 import 'widgets/tarjetas_catalogo.dart';
 
-/// Pestaña "Inicio" del cliente: dónde recibe, saludo, categorías, tiendas
-/// cerca (con envío y tiempo según su dirección), ofertas del día y, abajo,
-/// todos los productos con sus filtros.
+/// Pestaña "Inicio" del cliente: dónde recibe, saludo, categorías, sus tiendas
+/// favoritas, tiendas cerca (con envío y tiempo según su dirección), ofertas
+/// del día y, abajo, todos los productos con sus filtros.
 class InicioView extends ConsumerWidget {
   const InicioView({super.key, required this.usuario});
 
@@ -39,6 +40,7 @@ class InicioView extends ConsumerWidget {
             const SizedBox(height: AppEspacios.l),
             const Aparecer(orden: 2, child: _Categorias()),
             const SizedBox(height: AppEspacios.l),
+            const _TiendasFavoritas(),
             const Aparecer(orden: 3, child: _TiendasCerca()),
             const _OfertasDelDia(),
           ],
@@ -242,6 +244,42 @@ class _Categorias extends ConsumerWidget {
   }
 }
 
+/// "Tus tiendas favoritas": las que guardó con el corazón (si guardó alguna).
+class _TiendasFavoritas extends ConsumerWidget {
+  const _TiendasFavoritas();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tiendas = ref.watch(favoritosProvider).value?.tiendas ?? const <Tienda>[];
+    if (tiendas.isEmpty) return const SizedBox.shrink();
+
+    return Aparecer(
+      orden: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _TituloFila(
+            titulo: 'Tus tiendas favoritas',
+            accion: 'Ver favoritos',
+            alTocar: () => context.push('/favoritos'),
+          ),
+          const SizedBox(height: AppEspacios.s),
+          SizedBox(
+            height: 52 + MediaQuery.textScalerOf(context).scale(36),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: tiendas.length.clamp(0, 8),
+              separatorBuilder: (_, _) => const SizedBox(width: AppEspacios.s + 2),
+              itemBuilder: (context, i) => _TiendaChica(tienda: tiendas[i], prefijoClave: 'tienda-favorita'),
+            ),
+          ),
+          const SizedBox(height: AppEspacios.l),
+        ],
+      ),
+    );
+  }
+}
+
 /// "Tiendas cerca de ti": con la dirección del cliente, de la más cercana a la
 /// más lejana, con su tiempo y envío.
 class _TiendasCerca extends ConsumerWidget {
@@ -278,9 +316,12 @@ class _TiendasCerca extends ConsumerWidget {
 }
 
 class _TiendaChica extends StatelessWidget {
-  const _TiendaChica({required this.tienda});
+  const _TiendaChica({required this.tienda, this.prefijoClave = 'tienda-cerca'});
 
   final Tienda tienda;
+
+  /// La misma tienda puede salir en "favoritas" y en "cerca de ti".
+  final String prefijoClave;
 
   @override
   Widget build(BuildContext context) {
@@ -298,7 +339,7 @@ class _TiendaChica extends StatelessWidget {
       child: Card(
         margin: EdgeInsets.zero,
         child: InkWell(
-          key: Key('tienda-cerca-${tienda.id}'),
+          key: Key('$prefijoClave-${tienda.id}'),
           onTap: () => context.push('/tienda/${tienda.id}'),
           child: Padding(
             padding: const EdgeInsets.all(AppEspacios.s + 2),
