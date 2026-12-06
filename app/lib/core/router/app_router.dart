@@ -7,6 +7,8 @@ import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/catalogo/presentation/tiendas_view.dart';
 import '../../features/cuenta/presentation/direcciones_screen.dart';
 import '../../features/favoritos/presentation/favoritos_screen.dart';
+import '../../features/link_tienda/data/link_tienda_repository.dart';
+import '../../features/link_tienda/presentation/mi_link_screen.dart';
 import '../../features/notificaciones/presentation/notificaciones_screen.dart';
 import '../../features/pedidos/presentation/pedido_enviado_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -70,7 +72,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   // Notificación push tocada con la app cerrada (abre /app/?ir=...): esa
   // pantalla se abre encima del inicio apenas haya sesión, así tiene "Atrás".
-  String? pendiente = _rutaDeNotificacion(push.rutaInicial());
+  // Link propio de una tienda (/t/pollos-marta abre /app/?tienda=12): su
+  // página, marcada para anotar que el cliente llegó por ahí.
+  final tiendaLink = tiendaDelLink(ref.read(direccionDeEntradaProvider));
+  String? pendiente =
+      _rutaDeNotificacion(push.rutaInicial()) ?? (tiendaLink == null ? null : '/tienda/$tiendaLink?via=link');
   late final GoRouter router;
   void abrirPendiente() {
     final ruta = pendiente;
@@ -127,7 +133,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/tienda/:id',
-        builder: (_, s) => TiendaScreen(tiendaId: _id(s)),
+        builder: (_, s) => TiendaScreen(tiendaId: _id(s), porLink: s.uri.queryParameters['via'] == 'link'),
       ),
       GoRoute(path: '/carrito', builder: (_, _) => const CarritoScreen()),
       GoRoute(path: '/checkout', builder: (_, _) => const CheckoutScreen()),
@@ -172,6 +178,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/negocio/horario', builder: (_, _) => const HorarioScreen()),
       GoRoute(path: '/negocio/documentos', builder: (_, _) => const DocumentosNegocioScreen()),
       GoRoute(path: '/negocio/cobro-qr', builder: (_, _) => const CobroQrScreen()),
+      GoRoute(path: '/negocio/link', builder: (_, _) => const MiLinkScreen()),
     ],
   );
 

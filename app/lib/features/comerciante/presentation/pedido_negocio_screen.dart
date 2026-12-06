@@ -399,6 +399,7 @@ class _DetalleState extends ConsumerState<_Detalle> {
                 ),
                 const SizedBox(height: AppEspacios.m),
                 _Cobro(pedido: p),
+                if (p.porLinkDeTienda) ...[const SizedBox(height: AppEspacios.s), _PorTuLink(pedido: p)],
                 const SizedBox(height: AppEspacios.m),
                 if (!alistando) ...[
                   const TituloSeccion('Productos', Icons.shopping_bag_outlined),
@@ -650,6 +651,34 @@ class _DevolverPago extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// El cliente entró por el link propio de la tienda: este pedido paga la
+/// comisión del link (normalmente nada).
+class _PorTuLink extends StatelessWidget {
+  const _PorTuLink({required this.pedido});
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final comision = pedido.comision ?? 0;
+    return Card(
+      key: const Key('pedido-por-link'),
+      color: c.secondaryContainer,
+      child: ListTile(
+        leading: Icon(Icons.link, color: c.onSecondaryContainer),
+        title: Text(
+          comision == 0 ? 'Llegó por tu link · sin comisión' : 'Llegó por tu link',
+          style: TextStyle(color: c.onSecondaryContainer, fontWeight: FontWeight.w600),
+        ),
+        subtitle: comision == 0
+            ? null
+            : Text('Comisión de este pedido: ${Formato.bs(comision)}', style: TextStyle(color: c.onSecondaryContainer)),
       ),
     );
   }

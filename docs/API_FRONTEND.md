@@ -530,6 +530,52 @@ tienda o el producto no está en el catálogo → **404** ("Este negocio no est�
 disponible." / "Este producto ya no está disponible."). Máximo **100 tiendas y
 100 productos** por usuario: el siguiente da **422** en `tienda` o `producto`.
 
+### Link propio de cada tienda
+
+Cada tienda tiene su dirección para compartir, `https://…/t/{slug}` (ej.
+`/t/pollos-marta`). El `slug` se arma solo con el nombre de la tienda la primera
+vez que el dueño abre "Tu link".
+
+- `GET /t/{slug}` (página web, sin sesión): vista previa para WhatsApp y redes
+  (`og:title`, `og:description`, `og:image` con el logo) y redirige a la app en
+  `/app/?tienda={id}`. La app abre esa tienda encima del inicio (después de
+  entrar, si no había sesión) y llama a `POST /tiendas/{id}/llegada-link`.
+- `GET /t/{slug}/afiche` (página web): afiche para imprimir con el QR del link.
+- Si la tienda no está en el catálogo (sin aprobar, suspendida o el link ya no
+  existe) las dos páginas responden **404** con "Esta tienda no está disponible".
+
+`POST /tiendas/{id}/llegada-link` 🔒 — el cliente entró por el link (o el afiche):
+`{ "tienda_id": 3, "dias": 30 }`. Durante `dias` días desde la última llegada, sus
+pedidos **a esa tienda** se guardan con `origen: "link_tienda"` y pagan la
+comisión del link (`comision_link_propio_pct`, 0 % por defecto) en vez de la
+normal. Al dueño de la tienda no se le anota. Tienda fuera del catálogo → **404**.
+
+`GET /negocios/{id}/link` 🔒 (solo el dueño):
+```json
+{
+  "slug": "pollos-marta",
+  "url": "https://…/t/pollos-marta",
+  "url_afiche": "https://…/t/pollos-marta/afiche",
+  "disponible": true,
+  "comision_pct": 8,
+  "comision_link_pct": 0,
+  "dias": 30,
+  "este_mes": { "pedidos": 1, "ventas": "80.00", "ahorro": "6.40" }
+}
+```
+`disponible`: el link abre la tienda (aprobada y visible). `este_mes`: pedidos
+**entregados** que llegaron por el link desde el 1 del mes; `ahorro` = la comisión
+normal de esas ventas menos la que se cobró.
+
+`PUT /negocios/{id}/link` 🔒 `{ "slug": "pollo-feliz" }` — cambiar cómo termina
+(responde igual que el `GET`). El link anterior y los afiches impresos dejan de
+funcionar. **422** en `slug` si tiene menos de 3 o más de 30 caracteres, algo que
+no sea letras sin tilde, números y guiones, una palabra reservada (`admin`,
+`app`, `api`…) o si otra tienda ya lo usa.
+
+En los pedidos, `origen` (`app` o `link_tienda`) viene siempre; `comision` (la
+comisión de MDR Market en ese pedido) solo para la tienda.
+
 ### Envío 🔒
 
 `POST /envio/cotizar` `{ "negocio_id": 4, "latitud": -17.7895, "longitud": -63.1803, "productos": [21, 22] }`
