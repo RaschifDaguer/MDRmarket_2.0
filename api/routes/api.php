@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\DireccionController;
 use App\Http\Controllers\Api\DocumentoController;
 use App\Http\Controllers\Api\FavoritoController;
+use App\Http\Controllers\Api\LlegadaLinkController;
 use App\Http\Controllers\Api\MapaController;
 use App\Http\Controllers\Api\MultimediaController;
 use App\Http\Controllers\Api\NegocioController;
@@ -148,6 +149,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('favoritos/tiendas/{id}', [FavoritoController::class, 'quitarTienda'])->whereNumber('id');
         Route::put('favoritos/productos/{id}', [FavoritoController::class, 'guardarProducto'])->whereNumber('id');
         Route::delete('favoritos/productos/{id}', [FavoritoController::class, 'quitarProducto'])->whereNumber('id');
+        // Entró por el link (o el afiche) de una tienda: sus pedidos ahí pagan la comisión del link.
+        Route::post('tiendas/{id}/llegada-link', LlegadaLinkController::class)->whereNumber('id');
         Route::post('envio/cotizar', [PedidoController::class, 'cotizar']);
         Route::post('pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar']);
         Route::put('resenas', [ResenaController::class, 'guardar']);
@@ -182,6 +185,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('registros', [Comerciante\RegistroController::class, 'index']);
         Route::get('resenas', [Comerciante\ResenaController::class, 'index']);
         Route::get('qr-cobro', [PagoQrController::class, 'verQrNegocio']);
+        // Su link propio (/t/slug) y el afiche con QR.
+        Route::get('link', [Comerciante\LinkController::class, 'show']);
 
         // Con foto (multipart). POST también para editar.
         Route::middleware('throttle:subidas')->group(function () {
@@ -204,6 +209,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::post('pedidos/{pedido}/pago', [PagoQrController::class, 'revisar']);
             Route::post('pedidos/{pedido}/devolucion', [PagoQrController::class, 'devolucion']);
             Route::delete('qr-cobro', [PagoQrController::class, 'quitarQr']);
+            Route::put('link', [Comerciante\LinkController::class, 'update']);
             Route::patch('pedidos/{pedido}/items/{item}/alistado', [Comerciante\PedidoController::class, 'alistado'])->whereNumber('item');
             Route::post('registros', [Comerciante\RegistroController::class, 'store']);
             Route::delete('registros/{registro}', [Comerciante\RegistroController::class, 'destroy']);

@@ -29,6 +29,9 @@ class ConfiguracionResource extends Resource
     /** Clave => [mínimo, máximo, unidad]. El orden es el de la lista. */
     public const EDITABLES = [
         'comision_plataforma_pct' => [0, 100, '%'],
+        // Pedidos de clientes que entraron por el link propio de la tienda (ver LinkTienda).
+        'comision_link_propio_pct' => [0, 100, '%'],
+        'dias_cliente_por_link' => [1, 365, 'días'],
         'tarifa_servicio' => [0, 1000, 'Bs'],
         'minutos_para_aceptar' => [1, 60, 'min'],
         'minutos_para_pagar_qr' => [1, 120, 'min'],

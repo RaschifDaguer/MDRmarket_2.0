@@ -37,6 +37,7 @@ class Privacidad
         $diasGps = (int) Configuracion::valor('dias_historial_gps', 30);
         $diasChat = (int) Configuracion::valor('dias_historial_chat', 90);
         $diasComprobantes = (int) Configuracion::valor('dias_guardar_comprobantes', 30);
+        $diasLink = LinkTienda::diasCliente();
         $eliminar = url('/eliminar-cuenta');
         $terminos = url('/terminos');
 
@@ -60,6 +61,9 @@ class Privacidad
                     .'y los avisos que te enviamos. Si pagas con QR, la foto del comprobante que envías y su número de '
                     .'operación (si lo escribes). '
                     .'No guardamos datos de tarjetas.',
+                    'Si entras a MDR Market por el link o el afiche de una tienda, anotamos a qué tienda y cuándo, para '
+                    ."cobrarle a esa tienda la comisión del link en tus pedidos. Ese dato se borra solo a los {$diasLink} "
+                    .'días.',
                     'Si eres comerciante: los datos de tu negocio (nombre, rubro, NIT si lo das, ubicación, horario, fotos '
                     .'y productos), las fotos de tu carnet (los dos lados), una selfie y los permisos de tu negocio '
                     .'(licencia de funcionamiento y, si corresponde, la autorización de expendio de bebidas o la '

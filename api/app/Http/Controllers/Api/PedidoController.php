@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PedidoResource;
 use App\Models\Categoria;
-use App\Models\Configuracion;
 use App\Models\Negocio;
 use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Support\Envio;
 use App\Support\FlujoPedido;
+use App\Support\LinkTienda;
 use App\Support\PagoQr;
 use App\Support\PermisosNegocio;
 use Illuminate\Http\JsonResponse;
@@ -147,7 +147,9 @@ class PedidoController extends Controller
 
         $categoriaVehiculo = $this->categoriaVehiculo($items->pluck('producto_id'));
         $envio = Envio::cotizar($negocio, $latitud, $longitud, $categoriaVehiculo);
-        $comisionPct = (float) Configuracion::valor('comision_plataforma_pct', 0);
+        // Si entró por el link de la tienda hace poco, la tienda paga la comisión del link (ver LinkTienda).
+        $origen = LinkTienda::origenPara($usuario, $negocio);
+        $comisionPct = LinkTienda::comisionPct($origen);
 
         // Con cuánto paga: al menos el total (productos + envío + servicio).
         $total = round($subtotal + (float) $envio['costo_envio'] + (float) $envio['tarifa_servicio'], 2);
@@ -157,7 +159,7 @@ class PedidoController extends Controller
             ]);
         }
 
-        $pedido = DB::transaction(function () use ($usuario, $negocio, $direccion, $datos, $latitud, $longitud, $items, $catalogo, $subtotal, $categoriaVehiculo, $envio, $comisionPct, $soloMayores) {
+        $pedido = DB::transaction(function () use ($usuario, $negocio, $direccion, $datos, $latitud, $longitud, $items, $catalogo, $subtotal, $categoriaVehiculo, $envio, $comisionPct, $origen, $soloMayores) {
             $pedido = Pedido::create([
                 'comprador_id' => $usuario->id,
                 'negocio_id' => $negocio->id,
@@ -173,6 +175,7 @@ class PedidoController extends Controller
                 'costo_envio' => $envio['costo_envio'],
                 'tarifa_servicio' => $envio['tarifa_servicio'],
                 'comision_plataforma' => round($subtotal * $comisionPct / 100, 2),
+                'origen' => $origen,
                 'metodo_pago' => $datos['metodo_pago'],
                 'paga_con' => $datos['paga_con'] ?? null,
                 'codigo_entrega' => str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT),

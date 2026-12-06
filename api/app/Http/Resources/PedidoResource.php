@@ -84,6 +84,10 @@ class PedidoResource extends JsonResource
             'descuento' => $this->descuento,
             'total' => $this->total,
             'metodo_pago' => $this->metodo_pago,
+            // app | link_tienda: el cliente entró por el link o el afiche de la tienda (paga la comisión del link).
+            'origen' => $this->origen ?? 'app',
+            // A la tienda: cuánto le cobra MDR Market por este pedido.
+            'comision' => $this->when($rol === 'comerciante', fn () => $this->comision_plataforma),
             // Efectivo: con cuánto paga y cuánto cambio le dan (lo ven el cliente, el negocio y el repartidor).
             'paga_con' => $this->paga_con,
             'cambio' => $this->paga_con !== null ? number_format((float) $this->paga_con - (float) $this->total, 2, '.', '') : null,

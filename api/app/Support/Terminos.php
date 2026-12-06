@@ -37,6 +37,9 @@ class Terminos
     public static function secciones(): array
     {
         $comision = rtrim(rtrim(number_format((float) Configuracion::valor('comision_plataforma_pct', 0), 2, ',', ''), '0'), ',');
+        // Link propio de la tienda (ver LinkTienda).
+        $comisionLink = LinkTienda::textoPct(LinkTienda::comisionLinkPct());
+        $diasLink = LinkTienda::diasCliente();
 
         return [
             [
@@ -113,6 +116,13 @@ class Terminos
                     'Publica solo productos legales, con fotos, precios y stock reales. Los documentos que subas deben ser '
                     .'verdaderos y estar vigentes.',
                     "Por cada venta entregada, MDR Market cobra una comisión del {$comision} % del valor de los productos.",
+                    $comisionLink === '0'
+                        ? 'Si un cliente entra a MDR Market por el link propio de tu tienda o escaneando tu afiche, sus '
+                            ."pedidos a tu tienda no pagan comisión durante {$diasLink} días desde la última vez que entró por "
+                            .'ese link.'
+                        : 'Si un cliente entra a MDR Market por el link propio de tu tienda o escaneando tu afiche, sus '
+                            ."pedidos a tu tienda pagan una comisión del {$comisionLink} % durante {$diasLink} días desde la "
+                            .'última vez que entró por ese link.',
                     'Las licorerías y farmacias deben mantener sus permisos vigentes. Si vencen o son revocados, sus '
                     .'productos pueden salir del catálogo.',
                     'Si recibes pagos con QR, sube el QR de cobro de una cuenta a tu nombre o a nombre de tu negocio. '

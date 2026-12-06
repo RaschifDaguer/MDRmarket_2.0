@@ -44,6 +44,8 @@ class Pedido extends Model
         'tarifa_servicio',
         'descuento',
         'comision_plataforma',
+        // app | link_tienda (el cliente entró por el link de la tienda: ver LinkTienda)
+        'origen',
         'metodo_pago',
         'paga_con',
         'estado_pago',
