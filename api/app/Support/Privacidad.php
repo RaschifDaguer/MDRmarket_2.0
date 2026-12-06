@@ -14,9 +14,9 @@ use App\Models\Configuracion;
  */
 class Privacidad
 {
-    public const VERSION = '2026-12-05';
+    public const VERSION = '2026-12-06';
 
-    public const ACTUALIZADO = '5 de diciembre de 2026';
+    public const ACTUALIZADO = '6 de diciembre de 2026';
 
     public static function datos(): array
     {
@@ -64,6 +64,9 @@ class Privacidad
                     'Si entras a MDR Market por el link o el afiche de una tienda, anotamos a qué tienda y cuándo, para '
                     ."cobrarle a esa tienda la comisión del link en tus pedidos. Ese dato se borra solo a los {$diasLink} "
                     .'días.',
+                    'Saldo MDR y cupones: tu saldo, sus movimientos (qué ganaste, qué usaste y en qué pedido), el cupón '
+                    .'que usaste en cada pedido, tu código para invitar y, si pusiste el código de alguien, quién te '
+                    .'invitó.',
                     'Si eres comerciante: los datos de tu negocio (nombre, rubro, NIT si lo das, ubicación, horario, fotos '
                     .'y productos), las fotos de tu carnet (los dos lados), una selfie y los permisos de tu negocio '
                     .'(licencia de funcionamiento y, si corresponde, la autorización de expendio de bebidas o la '
@@ -112,6 +115,8 @@ class Privacidad
                     .'para ese pedido.',
                     'El cliente ve el nombre del repartidor, su vehículo y su placa, y su ubicación solo mientras lleva el '
                     .'pedido.',
+                    'Invitaciones: si usas el código de alguien, esa persona ve solo tu nombre (sin apellido) cuando ganan el '
+                    .'bono, y tú ves solo el suyo.',
                     'El chat de cada pedido lo ven solo el cliente, la tienda y el repartidor que lo lleva (en el chat '
                     .'aparece tu nombre y la inicial de tu apellido). El equipo de MDR Market lo revisa solo si hay un '
                     .'reporte o un problema con ese pedido.',

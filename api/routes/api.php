@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\Repartidor;
 use App\Http\Controllers\Api\RepartidorController;
 use App\Http\Controllers\Api\ReporteProblemaController;
 use App\Http\Controllers\Api\ResenaController;
+use App\Http\Controllers\Api\SaldoController;
 use App\Support\Privacidad;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -96,6 +97,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('direcciones', [DireccionController::class, 'index']);
     // Tiendas y productos guardados con el corazón.
     Route::get('favoritos', [FavoritoController::class, 'index']);
+    // Saldo MDR: lo que tiene, su código para invitar y sus movimientos.
+    Route::get('saldo', [SaldoController::class, 'show']);
     Route::get('pedidos', [PedidoController::class, 'index']);
     Route::get('pedidos/{pedido}', [PedidoController::class, 'show']);
     Route::get('negocios', [NegocioController::class, 'index']);
@@ -151,6 +154,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('favoritos/productos/{id}', [FavoritoController::class, 'quitarProducto'])->whereNumber('id');
         // Entró por el link (o el afiche) de una tienda: sus pedidos ahí pagan la comisión del link.
         Route::post('tiendas/{id}/llegada-link', LlegadaLinkController::class)->whereNumber('id');
+        // Cupones y saldo MDR (los paga MDR Market).
+        Route::post('cupones/validar', [SaldoController::class, 'validarCupon']);
+        Route::post('saldo/invitacion', [SaldoController::class, 'invitacion']);
         Route::post('envio/cotizar', [PedidoController::class, 'cotizar']);
         Route::post('pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar']);
         Route::put('resenas', [ResenaController::class, 'guardar']);

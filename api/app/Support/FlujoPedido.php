@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * cancela el que el cliente no pagó con QR a tiempo y cancela el "listo" que
  * ningún repartidor tomó. El admin puede cancelar a mano antes de que llegue.
  * Al entregar, la base (trg_pedido_au) registra la venta; al cancelar o
- * rechazar, devuelve el stock.
+ * rechazar, devuelve el stock. El saldo MDR se mueve aquí (ver Saldo).
  */
 class FlujoPedido
 {
@@ -138,6 +138,14 @@ class FlujoPedido
             }
             $pedido->forceFill($cambios)->save();
             $pedido->registrarEstado($anterior, $nuevo, $quien?->id, $rol, $motivo);
+
+            // Saldo MDR: vuelve el que usó si se cancela; al recibirlo, el vuelto
+            // y el bono de la invitación (ver Saldo). En la misma transacción.
+            if (in_array($nuevo, ['cancelado', 'rechazado'], true)) {
+                Saldo::devolverDelPedido($pedido);
+            } elseif ($nuevo === 'entregado') {
+                Saldo::alEntregar($pedido);
+            }
 
             self::avisar($pedido, $nuevo, $rol);
             if ($devolver) {

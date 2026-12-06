@@ -400,6 +400,7 @@ class _DetalleState extends ConsumerState<_Detalle> {
                 const SizedBox(height: AppEspacios.m),
                 _Cobro(pedido: p),
                 if (p.porLinkDeTienda) ...[const SizedBox(height: AppEspacios.s), _PorTuLink(pedido: p)],
+                if ((p.pagadoPorMdr ?? 0) > 0) ...[const SizedBox(height: AppEspacios.s), _PagadoPorMdr(pedido: p)],
                 const SizedBox(height: AppEspacios.m),
                 if (!alistando) ...[
                   const TituloSeccion('Productos', Icons.shopping_bag_outlined),
@@ -679,6 +680,39 @@ class _PorTuLink extends StatelessWidget {
         subtitle: comision == 0
             ? null
             : Text('Comisión de este pedido: ${Formato.bs(comision)}', style: TextStyle(color: c.onSecondaryContainer)),
+      ),
+    );
+  }
+}
+
+/// El cliente usó un cupón o su saldo MDR: ese descuento lo pone MDR Market,
+/// no la tienda (se resta de la comisión que la tienda le debe).
+class _PagadoPorMdr extends StatelessWidget {
+  const _PagadoPorMdr({required this.pedido});
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final que = [
+      if (pedido.descuentoCupon > 0) 'cupón ${pedido.cupon ?? ''}'.trim(),
+      if (pedido.saldoUsado > 0) 'saldo MDR',
+    ].join(' y ');
+    return Card(
+      key: const Key('pagado-por-mdr'),
+      color: c.tertiaryContainer,
+      child: ListTile(
+        leading: Icon(Icons.redeem_outlined, color: c.onTertiaryContainer),
+        title: Text(
+          'MDR Market te paga ${Formato.bs(pedido.pagadoPorMdr)}',
+          style: TextStyle(color: c.onTertiaryContainer, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          'Es el descuento del cliente ($que). Cobras ${Formato.bs(pedido.total)}; ese monto se resta de la comisión '
+          'que le debes a MDR Market y, si la comisión no alcanza, MDR Market te paga la diferencia.',
+          style: TextStyle(color: c.onTertiaryContainer),
+        ),
       ),
     );
   }

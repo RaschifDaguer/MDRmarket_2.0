@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/formato/formato.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
@@ -10,6 +11,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../favoritos/presentation/favoritos_controller.dart';
 import '../../notificaciones/data/notificaciones_repository.dart';
 import '../../pedidos/data/pedidos_repository.dart';
+import '../../saldo/data/saldo_repository.dart';
 import 'widgets/seguridad_privacidad.dart';
 import '../../notificaciones/presentation/activar_notificaciones.dart';
 
@@ -28,6 +30,7 @@ class CuentaView extends ConsumerWidget {
     final direcciones = ref.watch(direccionesProvider).value;
     final favoritos = ref.watch(favoritosProvider).value;
     final noLeidas = ref.watch(notificacionesProvider).value?.noLeidas ?? 0;
+    final saldo = ref.watch(saldoProvider).value;
     final iniciales = [
       usuario.nombre,
       usuario.apellido ?? '',
@@ -95,6 +98,26 @@ class CuentaView extends ConsumerWidget {
               Card(
                 child: Column(
                   children: [
+                    ListTile(
+                      key: const Key('cuenta-saldo'),
+                      leading: const Icon(Icons.savings_outlined),
+                      title: const Text('Saldo MDR'),
+                      subtitle: const Text('Invita a un amigo y gana saldo para tus pedidos'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (saldo != null && saldo.saldo > 0)
+                            Text(
+                              Formato.bs(saldo.saldo),
+                              key: const Key('cuenta-saldo-monto'),
+                              style: TextStyle(color: c.primary, fontWeight: FontWeight.w700),
+                            ),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                      onTap: () => context.push('/saldo'),
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       key: const Key('cuenta-favoritos'),
                       leading: const Icon(Icons.favorite_border),

@@ -92,7 +92,6 @@ void main() {
     await tester.tap(find.textContaining('Continuar'));
     await esperar(tester);
     expect(find.text('Confirmar pedido'), findsOneWidget);
-    expect(find.text('Bs 5,00'), findsOneWidget); // envío cotizado a la dirección "Casa"
 
     // En efectivo: con cuánto paga y su cambio (total 61 = 56 + 5 de envío).
     await tester.enterText(find.byKey(const Key('campo-paga-con')), '50');
@@ -101,6 +100,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('campo-paga-con')), '100');
     await tester.pump();
     expect(find.text('El repartidor te dará Bs 39,00 de cambio.'), findsOneWidget);
+
+    // El resumen (debajo de "Cupón y saldo MDR"): envío cotizado a la dirección "Casa".
+    await tester.scrollUntilVisible(find.text('Bs 5,00'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Bs 5,00'), findsOneWidget);
 
     await tester.tap(find.textContaining('Hacer pedido'));
     await esperar(tester);

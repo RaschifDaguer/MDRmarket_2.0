@@ -93,11 +93,13 @@ class RepartidorPedidoTest extends TestCase
             ->assertJsonPath('resumen.entregas', 1)
             ->assertJsonPath('resumen.total_envios', '5.00');
 
-        // Avisos al cliente y al negocio en cada paso.
+        // Avisos al cliente y al negocio en cada paso (el del vuelto en saldo MDR
+        // se prueba en CuponesSaldoTest).
         foreach ([$pedido->comprador_id, $this->negocio->usuario_id] as $avisado) {
             $this->assertEqualsCanonicalizing(
                 ['pedido_asignado', 'pedido_en_camino', 'pedido_entregado'],
-                Notificacion::where('usuario_id', $avisado)->where('pedido_id', $pedido->id)->pluck('tipo')->all()
+                Notificacion::where('usuario_id', $avisado)->where('pedido_id', $pedido->id)
+                    ->where('tipo', '!=', 'saldo_ganado')->pluck('tipo')->all()
             );
         }
     }

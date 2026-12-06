@@ -42,6 +42,8 @@ class PedidosRepository {
     String? notas,
     double? pagaCon,
     bool confirmaMayorEdad = false,
+    String? cupon,
+    bool usarSaldo = false,
   }) => _llamar(() async {
     final r = await _dio.post(
       '/pedidos',
@@ -59,6 +61,9 @@ class PedidosRepository {
         if (confirmaMayorEdad) 'confirma_mayor_edad': true,
         if (confirmaMayorEdad) 'acepta_declaracion': true,
         if (notas != null && notas.trim().isNotEmpty) 'notas': notas.trim(),
+        // Cupón y saldo MDR (los paga MDR Market, solo sobre los productos).
+        'cupon': ?cupon,
+        if (usarSaldo) 'usar_saldo': true,
         'items': [
           for (final item in carrito.items)
             {

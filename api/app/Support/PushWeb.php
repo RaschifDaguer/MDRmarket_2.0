@@ -171,6 +171,10 @@ class PushWeb
      */
     public static function ruta(Notificacion $notificacion, ?Pedido $pedido = null): string
     {
+        // Ganó saldo MDR (vuelto, invitación o regalo): abre su saldo, no el pedido.
+        if ($notificacion->tipo === 'saldo_ganado') {
+            return '/saldo';
+        }
         $pedido ??= $notificacion->pedido_id
             ? Pedido::with('negocio:id,usuario_id')->find($notificacion->pedido_id, ['id', 'comprador_id', 'negocio_id', 'repartidor_id'])
             : null;

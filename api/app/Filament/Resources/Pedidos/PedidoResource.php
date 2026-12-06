@@ -115,7 +115,7 @@ class PedidoResource extends Resource
             ->color('danger')
             ->visible(fn (Pedido $record) => FlujoPedido::siguientes($record, 'admin') !== [])
             ->modalHeading(fn (Pedido $record) => "Cancelar el pedido #{$record->id}")
-            ->modalDescription('Se avisará al cliente y se devolverá el stock al negocio.')
+            ->modalDescription('Se avisará al cliente, se devolverá el stock al negocio y, si usó saldo MDR, se le devuelve.')
             ->schema([Textarea::make('motivo')->label('Motivo')->required()->maxLength(255)])
             ->modalSubmitActionLabel('Cancelar pedido')
             ->action(function (Pedido $record, array $data) {
@@ -180,6 +180,14 @@ class PedidoResource extends Resource
                     TextEntry::make('subtotal')->money('BOB'),
                     TextEntry::make('costo_envio')->label('Envío')->money('BOB'),
                     TextEntry::make('tarifa_servicio')->label('Servicio')->money('BOB'),
+                    // Descuentos que paga MDR Market (se restan de la comisión de la tienda).
+                    TextEntry::make('descuento_cupon')->label('Cupón')->money('BOB')
+                        ->prefix('− ')
+                        ->helperText(fn (Pedido $record) => $record->cupon_codigo)
+                        ->visible(fn (Pedido $record) => (float) $record->descuento_cupon > 0),
+                    TextEntry::make('saldo_usado')->label('Saldo MDR')->money('BOB')
+                        ->prefix('− ')
+                        ->visible(fn (Pedido $record) => (float) $record->saldo_usado > 0),
                     TextEntry::make('total')->money('BOB')->weight('bold'),
                     TextEntry::make('comision_plataforma')->label('Comisión (al negocio)')->money('BOB'),
                     // link_tienda: el cliente entró por el link propio de la tienda (paga la comisión del link).

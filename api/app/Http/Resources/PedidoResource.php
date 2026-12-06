@@ -81,13 +81,22 @@ class PedidoResource extends JsonResource
             'subtotal' => $this->subtotal,
             'costo_envio' => $this->costo_envio,
             'tarifa_servicio' => $this->tarifa_servicio,
+            // descuento = descuento_cupon + saldo_usado. Los paga MDR Market, no la tienda.
             'descuento' => $this->descuento,
+            'cupon' => $this->cupon_codigo,
+            'descuento_cupon' => $this->descuento_cupon,
+            'saldo_usado' => $this->saldo_usado,
             'total' => $this->total,
             'metodo_pago' => $this->metodo_pago,
             // app | link_tienda: el cliente entró por el link o el afiche de la tienda (paga la comisión del link).
             'origen' => $this->origen ?? 'app',
             // A la tienda: cuánto le cobra MDR Market por este pedido.
             'comision' => $this->when($rol === 'comerciante', fn () => $this->comision_plataforma),
+            // A la tienda: el descuento del cliente (cupón y saldo) que le paga MDR Market (se resta de su comisión).
+            // Si se canceló o se rechazó no se vendió nada: MDR Market no paga nada.
+            'pagado_por_mdr' => $this->when($rol === 'comerciante', fn () => in_array($this->estado, ['cancelado', 'rechazado'], true)
+                ? '0.00'
+                : $this->descuento),
             // Efectivo: con cuánto paga y cuánto cambio le dan (lo ven el cliente, el negocio y el repartidor).
             'paga_con' => $this->paga_con,
             'cambio' => $this->paga_con !== null ? number_format((float) $this->paga_con - (float) $this->total, 2, '.', '') : null,

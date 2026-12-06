@@ -58,6 +58,8 @@ class Usuario extends Authenticatable implements FilamentUser, HasAppAuthenticat
             'password' => 'hashed',
             'es_admin' => 'boolean',
             'activo' => 'boolean',
+            // Saldo MDR (ver App\Support\Saldo): solo para pagar productos en la app.
+            'saldo' => 'decimal:2',
         ];
     }
 
