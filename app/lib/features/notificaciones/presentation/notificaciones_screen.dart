@@ -73,6 +73,7 @@ class _Fila extends ConsumerWidget {
     final t when t.contains('cancelado') || t.contains('rechazado') => Icons.cancel_outlined,
     final t when t.startsWith('pago') => Icons.qr_code_2,
     final t when t.startsWith('reporte') => Icons.flag_outlined,
+    'saldo_ganado' => Icons.savings_outlined,
     _ => Icons.notifications_none_rounded,
   };
 

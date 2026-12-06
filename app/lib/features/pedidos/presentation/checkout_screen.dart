@@ -11,12 +11,14 @@ import '../../carrito/presentation/carrito_controller.dart';
 import '../../catalogo/data/catalogo_repository.dart';
 import '../../catalogo/domain/tienda.dart';
 import '../../catalogo/presentation/widgets/tarjetas_catalogo.dart';
+import '../../saldo/data/saldo_repository.dart';
+import '../../saldo/domain/saldo.dart';
 import '../data/pedidos_repository.dart';
 import '../domain/direccion.dart';
 import 'direccion_sheet.dart';
 
 /// Último paso: dónde entregar, cómo pagar (en efectivo, con cuánto, para el
-/// cambio), cuándo llega y confirmar el pedido.
+/// cambio), un cupón o el saldo MDR, cuándo llega y confirmar el pedido.
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
 
@@ -27,7 +29,16 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   final _notas = TextEditingController();
   final _pagaCon = TextEditingController();
+  final _cupon = TextEditingController();
   Direccion? _direccion;
+
+  /// Cupón que sirve para este pedido (la API lo vuelve a revisar al pedir).
+  CuponValidado? _cuponAplicado;
+  String? _errorCupon;
+  bool _validandoCupon = false;
+
+  /// Pagar parte de los productos con el saldo MDR.
+  bool _usarSaldo = false;
 
   /// Tiempo estimado hasta la dirección elegida (la API lo calcula).
   EnvioTienda? _llegada;
@@ -54,6 +65,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   void dispose() {
     _notas.dispose();
     _pagaCon.dispose();
+    _cupon.dispose();
     super.dispose();
   }
 
@@ -91,6 +103,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  Future<void> _aplicarCupon(Carrito carrito) async {
+    final codigo = _cupon.text.trim();
+    if (codigo.isEmpty) return;
+    setState(() {
+      _validandoCupon = true;
+      _errorCupon = null;
+    });
+    try {
+      final cupon = await ref
+          .read(saldoRepositoryProvider)
+          .validarCupon(codigo, negocioId: carrito.negocio.id, subtotal: carrito.subtotal);
+      if (mounted) setState(() => _cuponAplicado = cupon);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorCupon = e.errorDe('cupon') ?? e.errorDe('codigo') ?? e.mensaje);
+    } finally {
+      if (mounted) setState(() => _validandoCupon = false);
+    }
+  }
+
   /// Bebidas alcohólicas o tabaco: antes de pedir, dos mensajes. 1) ¿Es mayor
   /// de edad? 2) Acepta comprarlos bajo su responsabilidad (la API exige los dos).
   Future<bool> _confirmarMayorDeEdad() => confirmarEnDosPasos(
@@ -116,7 +147,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     textoConfirmar: 'Confirmar compra',
   );
 
-  Future<void> _confirmar(Carrito carrito, {bool edadYaConfirmada = false}) async {
+  Future<void> _confirmar(Carrito carrito, {required bool usarSaldo, bool edadYaConfirmada = false}) async {
     var mayorDeEdad = edadYaConfirmada;
     if (carrito.soloMayores && !mayorDeEdad) {
       if (!await _confirmarMayorDeEdad()) return;
@@ -138,9 +169,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             notas: _notas.text,
             pagaCon: _metodoPago == 'efectivo' ? _pagaConValor : null,
             confirmaMayorEdad: mayorDeEdad,
+            cupon: _cuponAplicado?.codigo,
+            usarSaldo: usarSaldo,
           );
       ref.read(carritoProvider.notifier).vaciar();
       ref.invalidate(misPedidosProvider);
+      if (usarSaldo) ref.invalidate(saldoProvider);
       router.go('/inicio');
       if (_metodoPago == 'qr') {
         // Con QR se paga ahora (al QR de la tienda): la tienda lo acepta al confirmar el pago.
@@ -157,11 +191,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final pideEdad = e.errorDe('confirma_mayor_edad') != null || e.errorDe('acepta_declaracion') != null;
       if (pideEdad && !mayorDeEdad) {
         setState(() => _enviando = false);
-        if (await _confirmarMayorDeEdad() && mounted) await _confirmar(carrito, edadYaConfirmada: true);
+        if (await _confirmarMayorDeEdad() && mounted) {
+          await _confirmar(carrito, usarSaldo: usarSaldo, edadYaConfirmada: true);
+        }
         return;
       }
       setState(() {
         _enviando = false;
+        // El cupón ya no sirve (ej. alguien usó el último): se quita y se dice por qué.
+        if (e.errorDe('cupon') case final motivo?) {
+          _cuponAplicado = null;
+          _errorCupon = motivo;
+        }
         // El primer error que mande la API (stock, mínimo, cobertura…) o el mensaje general.
         _errorGeneral = e.errores.values.firstOrNull?.firstOrNull ?? e.mensaje;
       });
@@ -182,7 +223,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     final direcciones = ref.watch(direccionesProvider);
     final textos = Theme.of(context).textTheme;
-    final total = carrito.subtotal + (_cotizacion?.costoEnvio ?? 0) + (_cotizacion?.tarifaServicio ?? 0);
+    // Cupón y saldo MDR: solo sobre los productos (el envío se paga completo).
+    final saldo = ref.watch(saldoProvider).value;
+    final descuentoCupon = (_cuponAplicado?.descuento ?? 0).clamp(0, carrito.subtotal).toDouble();
+    final saldoUsado = _usarSaldo ? (saldo?.saldo ?? 0).clamp(0, carrito.subtotal - descuentoCupon).toDouble() : 0.0;
+    final total =
+        carrito.subtotal +
+        (_cotizacion?.costoEnvio ?? 0) +
+        (_cotizacion?.tarifaServicio ?? 0) -
+        descuentoCupon -
+        saldoUsado;
     final pagaCon = _pagaConValor;
     final faltaParaElTotal = _metodoPago == 'efectivo' && pagaCon != null && pagaCon < total;
     final listo = _direccion != null && _cotizacion != null && !_cotizando && !faltaParaElTotal;
@@ -199,7 +249,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           texto: listo ? 'Hacer pedido · ${Formato.bs(total)}' : 'Hacer pedido',
           icono: Icons.check_circle_outline,
           cargando: _enviando,
-          onPressed: listo ? () => _confirmar(carrito) : null,
+          onPressed: listo ? () => _confirmar(carrito, usarSaldo: saldoUsado > 0) : null,
         ),
       ),
       child: ListView(
@@ -324,7 +374,69 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               prefixIcon: Icon(Icons.chat_bubble_outline),
             ),
           ),
-          const SizedBox(height: AppEspacios.s),
+          const TituloSeccion('Cupón y saldo MDR', Icons.local_offer_outlined),
+          if (_cuponAplicado case final cupon?)
+            Card(
+              key: const Key('cupon-aplicado'),
+              child: ListTile(
+                leading: Icon(Icons.local_offer, color: Theme.of(context).colorScheme.primary),
+                title: Text('Cupón ${cupon.codigo} · −${Formato.bs(descuentoCupon)}'),
+                subtitle: Text(cupon.descripcion ?? cupon.texto),
+                trailing: IconButton(
+                  key: const Key('quitar-cupon'),
+                  tooltip: 'Quitar cupón',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _cuponAplicado = null),
+                ),
+              ),
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('campo-cupon'),
+                    controller: _cupon,
+                    textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _aplicarCupon(carrito),
+                    onChanged: (_) => setState(() => _errorCupon = null),
+                    decoration: InputDecoration(
+                      labelText: '¿Tienes un cupón?',
+                      prefixIcon: const Icon(Icons.local_offer_outlined),
+                      errorText: _errorCupon,
+                      errorMaxLines: 3,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppEspacios.s),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppEspacios.xs),
+                  child: FilledButton.tonal(
+                    key: const Key('aplicar-cupon'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: _validandoCupon ? null : () => _aplicarCupon(carrito),
+                    child: Text(_validandoCupon ? '…' : 'Aplicar'),
+                  ),
+                ),
+              ],
+            ),
+          if ((saldo?.saldo ?? 0) > 0)
+            SwitchListTile(
+              key: const Key('usar-saldo'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.savings_outlined),
+              title: const Text('Usar mi saldo MDR'),
+              subtitle: Text(
+                _usarSaldo
+                    ? 'Usas ${Formato.bs(saldoUsado)} de tus ${Formato.bs(saldo!.saldo)}'
+                    : 'Tienes ${Formato.bs(saldo!.saldo)} para tus productos',
+              ),
+              value: _usarSaldo,
+              onChanged: (v) => setState(() => _usarSaldo = v),
+            ),
+          const SizedBox(height: AppEspacios.m),
           const TituloSeccion('Resumen', Icons.receipt_long_outlined),
           Card(
             child: Padding(
@@ -342,6 +454,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   if ((_cotizacion?.tarifaServicio ?? 0) > 0)
                     _Fila('Servicio', Formato.bs(_cotizacion!.tarifaServicio)),
                   if (ahorro > 0) _Fila('Ahorras con ofertas', '−${Formato.bs(ahorro)}', clave: 'ahorro-checkout'),
+                  if (descuentoCupon > 0)
+                    _Fila(
+                      'Cupón ${_cuponAplicado?.codigo ?? ''}'.trim(),
+                      '−${Formato.bs(descuentoCupon)}',
+                      clave: 'cupon-checkout',
+                    ),
+                  if (saldoUsado > 0) _Fila('Saldo MDR', '−${Formato.bs(saldoUsado)}', clave: 'saldo-checkout'),
                   const Divider(height: AppEspacios.l),
                   _Fila('Total', _cotizacion != null ? Formato.bs(total) : '—', fuerte: true),
                   if (_llegada?.tiempoMin case final minimo?)

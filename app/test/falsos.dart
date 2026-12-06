@@ -56,6 +56,8 @@ import 'package:mdrmarket/features/repartidor/domain/pedido_disponible.dart';
 import 'package:mdrmarket/features/repartidor/domain/repartidor.dart';
 import 'package:mdrmarket/features/repartidor/domain/tipo_vehiculo.dart';
 import 'package:mdrmarket/features/repartidor/presentation/navegacion_screen.dart';
+import 'package:mdrmarket/features/saldo/data/saldo_repository.dart';
+import 'package:mdrmarket/features/saldo/domain/saldo.dart';
 
 class SesionFalsa extends AuthController {
   SesionFalsa(this._usuario);
@@ -244,10 +246,18 @@ Pedido pedidoDeEjemplo({
   PagoQr? pagoQr,
   String origen = 'app',
   double? comision,
+  String? cupon,
+  double descuentoCupon = 0,
+  double saldoUsado = 0,
+  double? pagadoPorMdr,
 }) {
   return Pedido(
     origen: origen,
     comision: comision,
+    cupon: cupon,
+    descuentoCupon: descuentoCupon,
+    saldoUsado: saldoUsado,
+    pagadoPorMdr: pagadoPorMdr,
     chatSinLeer: chatSinLeer,
     chatMensajes: chatMensajes,
     // Como la API: se escribe mientras el pedido está en curso.
@@ -270,7 +280,7 @@ Pedido pedidoDeEjemplo({
     subtotal: 68,
     costoEnvio: 5,
     tarifaServicio: 0,
-    total: 73,
+    total: 73 - descuentoCupon - saldoUsado,
     metodoPago: metodoPago,
     estadoPago: estadoPago,
     // Pago con QR: lo ven el cliente y la tienda. Sin pagar, corre el plazo para pagar.
@@ -431,7 +441,19 @@ class PedidosFalso extends PedidosRepository {
   PedidosFalso({this.pedidoActual}) : super(Dio());
 
   Pedido? pedidoActual;
-  ({Carrito carrito, DestinoPedido destino, String metodoPago, double? pagaCon, bool confirmaMayorEdad})? creado;
+  ({
+    Carrito carrito,
+    DestinoPedido destino,
+    String metodoPago,
+    double? pagaCon,
+    bool confirmaMayorEdad,
+    String? cupon,
+    bool usarSaldo,
+  })?
+  creado;
+
+  /// Al pedir, el cupón ya no sirve (otro cliente usó el último uso): 422 en "cupon".
+  bool cuponAgotadoAlPedir = false;
   int cancelados = 0;
 
   /// La API pide confirmar la edad (el carrito tiene algo +18 aunque la app no lo sepa).
@@ -455,7 +477,10 @@ class PedidosFalso extends PedidosRepository {
     String? notas,
     double? pagaCon,
     bool confirmaMayorEdad = false,
+    String? cupon,
+    bool usarSaldo = false,
   }) async {
+    if (cuponAgotadoAlPedir && cupon != null) throw error422('cupon', 'Este cupón ya se terminó.');
     // Como la API: un producto +18 que la app no sabía que lo era.
     if (exigeMayorEdad && !confirmaMayorEdad) {
       throw ApiException(
@@ -474,6 +499,8 @@ class PedidosFalso extends PedidosRepository {
       metodoPago: metodoPago,
       pagaCon: pagaCon,
       confirmaMayorEdad: confirmaMayorEdad,
+      cupon: cupon,
+      usarSaldo: usarSaldo,
     );
     return pedidoActual = pedidoDeEjemplo(acciones: const [EstadoPedido.cancelado], metodoPago: metodoPago);
   }
@@ -1116,7 +1143,11 @@ List overridesFalsos({
   GuardarImagen? guardarImagen,
   FavoritosFalso? favoritos,
   LinkTiendaFalso? linkTienda,
+
+  /// Saldo MDR y cupones. Por defecto, sin saldo (el checkout no ofrece "Usar mi saldo").
+  SaldoFalso? saldo,
 }) => [
+  saldoRepositoryProvider.overrideWithValue(saldo ?? SaldoFalso(datos: sinSaldo)),
   linkTiendaRepositoryProvider.overrideWithValue(linkTienda ?? LinkTiendaFalso()),
   favoritosRepositoryProvider.overrideWithValue(favoritos ?? FavoritosFalso()),
   guardarImagenProvider.overrideWithValue(guardarImagen ?? (_, _) async => 'QR guardado en tu galería'),
@@ -1252,6 +1283,91 @@ class LinkTiendaFalso extends LinkTiendaRepository {
 }
 
 /// Un 422 como lo manda Laravel: un mensaje por campo.
+/// Saldo MDR de prueba: Bs 12,50, invitó a 2 amigos y puede poner el código de quien lo invitó.
+final saldoDePrueba = SaldoMdr(
+  saldo: 12.5,
+  codigo: 'EMMA7KQ',
+  urlApp: 'https://mdr.test/app/',
+  bonoInvitacion: 10,
+  compraMinimaInvitacion: 30,
+  cashbackPct: 2,
+  puedePonerCodigo: true,
+  invitados: 2,
+  ganadoInvitando: 20,
+  movimientos: [
+    MovimientoSaldo(
+      id: 3,
+      tipo: 'pago',
+      monto: -7.5,
+      saldoDespues: 12.5,
+      descripcion: 'Usaste tu saldo en el pedido #40',
+      pedidoId: 40,
+      fecha: DateTime(2026, 12, 6, 10),
+    ),
+    MovimientoSaldo(
+      id: 2,
+      tipo: 'invitacion',
+      monto: 10,
+      saldoDespues: 20,
+      descripcion: 'Beto recibió su primer pedido con tu código',
+      fecha: DateTime(2026, 12, 5, 18),
+    ),
+  ],
+);
+
+/// Sin saldo ni movimientos (cuenta nueva).
+const sinSaldo = SaldoMdr(saldo: 0, codigo: 'LUCI3PX', bonoInvitacion: 10, compraMinimaInvitacion: 30);
+
+/// Saldo y cupones sin internet. El único cupón que sirve es BIENVENIDO10
+/// (10 %, hasta Bs 15); el único código de invitación, ANA7KQ.
+class SaldoFalso extends SaldoRepository {
+  SaldoFalso({SaldoMdr? datos}) : datos = datos ?? saldoDePrueba, super(Dio());
+
+  SaldoMdr datos;
+
+  /// Códigos de invitación que se pusieron y cupones que se revisaron (código, tienda, subtotal).
+  final invitaciones = <String>[];
+  final cuponesRevisados = <(String, int, double)>[];
+
+  @override
+  Future<SaldoMdr> saldo() async => datos;
+
+  @override
+  Future<SaldoMdr> ponerInvitacion(String codigo) async {
+    if (codigo.trim().toUpperCase() != 'ANA7KQ') {
+      throw error422('codigo', 'Ese código no existe. Revisa que esté bien escrito.');
+    }
+    invitaciones.add(codigo.trim());
+    return datos = SaldoMdr(
+      saldo: datos.saldo,
+      codigo: datos.codigo,
+      urlApp: datos.urlApp,
+      bonoInvitacion: datos.bonoInvitacion,
+      compraMinimaInvitacion: datos.compraMinimaInvitacion,
+      cashbackPct: datos.cashbackPct,
+      invitadoPor: 'Ana',
+      invitados: datos.invitados,
+      ganadoInvitando: datos.ganadoInvitando,
+      movimientos: datos.movimientos,
+    );
+  }
+
+  @override
+  Future<CuponValidado> validarCupon(String codigo, {required int negocioId, required double subtotal}) async {
+    cuponesRevisados.add((codigo, negocioId, subtotal));
+    if (codigo.trim().toUpperCase() != 'BIENVENIDO10') {
+      throw error422('cupon', 'Ese cupón no existe. Revisa que esté bien escrito.');
+    }
+    final descuento = (subtotal * 0.1).clamp(0, 15).toDouble();
+    return CuponValidado(
+      codigo: 'BIENVENIDO10',
+      texto: '10 % de descuento (hasta Bs 15.00)',
+      descripcion: '10 % en tu primer pedido',
+      descuento: double.parse(descuento.toStringAsFixed(2)),
+    );
+  }
+}
+
 ApiException error422(String campo, String mensaje) => ApiException(
   'Datos inválidos',
   statusCode: 422,

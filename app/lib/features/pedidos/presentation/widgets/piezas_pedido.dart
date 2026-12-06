@@ -147,6 +147,15 @@ class DetalleMontos extends StatelessWidget {
             _Monto('Subtotal', pedido.subtotal),
             _Monto('Envío', pedido.costoEnvio),
             if (pedido.tarifaServicio > 0) _Monto('Servicio', pedido.tarifaServicio),
+            // Descuentos que pone MDR Market (cupón y saldo MDR).
+            if (pedido.descuentoCupon > 0)
+              _Monto(
+                pedido.cupon == null ? 'Cupón' : 'Cupón ${pedido.cupon}',
+                pedido.descuentoCupon,
+                restar: true,
+                clave: 'monto-cupon',
+              ),
+            if (pedido.saldoUsado > 0) _Monto('Saldo MDR', pedido.saldoUsado, restar: true, clave: 'monto-saldo'),
             const SizedBox(height: AppEspacios.xs),
             Row(
               children: [
@@ -182,16 +191,31 @@ class DetalleMontos extends StatelessWidget {
 }
 
 class _Monto extends StatelessWidget {
-  const _Monto(this.texto, this.valor);
+  const _Monto(this.texto, this.valor, {this.restar = false, this.clave});
 
   final String texto;
   final double valor;
 
+  /// Descuento: se muestra con "−" y en el color principal.
+  final bool restar;
+  final String? clave;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(children: [Text(texto), const Spacer(), Text(Formato.bs(valor))]),
-  );
+  Widget build(BuildContext context) {
+    final color = restar ? Theme.of(context).colorScheme.primary : null;
+    return Padding(
+      key: clave == null ? null : Key(clave!),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(texto, style: TextStyle(color: color)),
+          ),
+          Text('${restar ? '−' : ''}${Formato.bs(valor)}', style: TextStyle(color: color)),
+        ],
+      ),
+    );
+  }
 }
 
 class _CalificarItem extends StatelessWidget {
