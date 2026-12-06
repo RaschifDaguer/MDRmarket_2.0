@@ -576,6 +576,68 @@ no sea letras sin tilde, números y guiones, una palabra reservada (`admin`,
 En los pedidos, `origen` (`app` o `link_tienda`) viene siempre; `comision` (la
 comisión de MDR Market en ese pedido) solo para la tienda.
 
+### Cupones y saldo MDR 🔒
+
+Los dos son descuentos que **paga MDR Market**, no la tienda: solo bajan el
+precio de los **productos** (el envío se paga completo) y la comisión de la
+tienda se sigue calculando sobre el precio completo. Lo que MDR Market pone se
+resta de la comisión que la tienda le debe (si es más, MDR Market le paga la
+diferencia).
+
+**Cupones** (los crea el administrador en `/admin` → Cupones): `porcentaje` (con
+`tope` opcional) o `monto` fijo; compra mínima en productos, solo una tienda,
+solo el primer pedido, usos en total, usos por cliente (1 por defecto) y fechas.
+Un uso cuenta mientras el pedido no esté cancelado o rechazado.
+
+`POST /cupones/validar` `{ "codigo": "bienvenido10", "negocio_id": 3, "subtotal": 44 }`
+— para mostrarlo en el checkout antes de pedir (no lo gasta):
+```json
+{ "codigo": "BIENVENIDO10", "descripcion": "10 % en tu primer pedido", "texto": "10 % de descuento (hasta Bs 15.00)", "descuento": "4.40" }
+```
+**422** en `cupon` con el motivo: "Ese cupón no existe. Revisa que esté bien
+escrito.", "Este cupón ya venció.", "Este cupón es solo para «Tienda».", "Este
+cupón es para compras desde Bs 30.00 en productos.", "Este cupón es solo para
+tu primer pedido.", "Este cupón ya se terminó.", "Ya usaste este cupón." …
+El código no distingue mayúsculas ni espacios.
+
+**Saldo MDR**: dinero dentro de la app que solo sirve para pagar productos (no
+se retira ni se transfiere; se pierde al eliminar la cuenta). Se gana:
+- **Invitar a un amigo**: cuando el amigo recibe su primer pedido de al menos
+  `compra_minima_invitacion` (30 Bs) en productos, los dos ganan `bono_invitacion`
+  (10 Bs). El código se pone solo en cuentas nuevas (antes de recibir un pedido);
+  no vale el propio ni el de alguien que uno invitó.
+- **Vuelto**: `cashback_pct` (2 %) de lo que pagó en productos, al recibir cada pedido.
+- **Regalo** del administrador (`/admin` → Usuarios → "Regalar saldo").
+
+Los tres valores se cambian en `/admin` → Configuración (0 apaga cada uno).
+
+`GET /saldo`:
+```json
+{
+  "saldo": "12.50",
+  "codigo_invitacion": "ANARG2",
+  "url_app": "https://…/app/",
+  "bono_invitacion": "10.00", "compra_minima_invitacion": "30.00", "cashback_pct": 2,
+  "invitado_por": "Beto",
+  "puede_poner_codigo": false,
+  "invitados": 2, "ganado_invitando": "20.00",
+  "movimientos": [
+    { "id": 3, "tipo": "pago", "monto": "-7.50", "saldo_despues": "12.50", "descripcion": "Usaste tu saldo en el pedido #40", "pedido_id": 40, "fecha": "2026-12-06T14:00:00Z" }
+  ]
+}
+```
+`tipo`: `invitacion`, `regalo`, `cashback`, `pago` o `devolucion` (los últimos 50).
+
+`POST /saldo/invitacion` `{ "codigo": "EMMA7KQ" }` — poner el código de quien lo
+invitó (responde igual que `GET /saldo`). **422** en `codigo`: "Ese código no
+existe…", "No puedes usar tu propio código.", "Ya pusiste el código de quien te
+invitó.", "El código de invitación es para cuentas nuevas…".
+
+Al pedir (`POST /pedidos`) se mandan `cupon` y/o `usar_saldo: true` (ver abajo).
+Si el pedido se cancela o se rechaza, el saldo usado vuelve (movimiento
+`devolucion`) y el uso del cupón se libera. Las ganancias de saldo llegan como
+notificación `saldo_ganado` (abre `/saldo`).
+
 ### Envío 🔒
 
 `POST /envio/cotizar` `{ "negocio_id": 4, "latitud": -17.7895, "longitud": -63.1803, "productos": [21, 22] }`
@@ -594,10 +656,16 @@ Fuera de cobertura → **422** en `latitud`. Tarifas: hasta 3 km 3 Bs · 6 km 5 
   "direccion_id": 7,
   "metodo_pago": "efectivo",
   "notas": "Tocar el timbre",
+  "cupon": "BIENVENIDO10",
+  "usar_saldo": true,
   "items": [ { "producto_id": 21, "cantidad": 2, "notas": "sin cebolla" } ]
 }
 ```
 - En vez de `direccion_id` se puede mandar `direccion`, `referencia`, `latitud` y `longitud`.
+- `cupon` y `usar_saldo` son opcionales. Primero se aplica el cupón y después el
+  saldo, hasta cubrir los productos (nunca el envío). Si el cupón ya no sirve →
+  **422** en `cupon` con el motivo (la app lo quita y lo avisa).
+- `paga_con` (efectivo) tiene que alcanzar el total **ya descontado**.
 - `metodo_pago`: **`efectivo`** (se paga al recibir) o **`qr`** (se le paga a la tienda con su QR,
   ver abajo). `qr` solo si la tienda subió su QR de cobro (**422** si no).
   Tarjeta y transferencia ya no se aceptan (**422** "Elige pagar en efectivo o con QR.").
@@ -617,6 +685,7 @@ Respuesta **201** (igual que `GET /pedidos/{id}`):
   "latitud_entrega": -17.7895, "longitud_entrega": -63.1803,
   "notas": "Tocar el timbre",
   "subtotal": "44.80", "costo_envio": "5.00", "tarifa_servicio": "0.00", "descuento": "0.00", "total": "49.80",
+  "cupon": null, "descuento_cupon": "0.00", "saldo_usado": "0.00",
   "metodo_pago": "efectivo", "estado_pago": "pendiente",
   "codigo_entrega": "4821",
   "distancia_km": 3.2,
@@ -632,6 +701,9 @@ Respuesta **201** (igual que `GET /pedidos/{id}`):
 - Cuando está `entregado`, el comprador recibe además `mis_resenas`:
   `{ "negocio": {"estrellas": 4, …} | null, "productos": [ {"producto_id": 21, "estrellas": 5, …} ] }`.
 - El negocio no recibe el PIN, pero sí `cliente: { "nombre", "telefono" }`.
+- `descuento` = `descuento_cupon` + `saldo_usado`; `total` = `subtotal` + `costo_envio`
+  + `tarifa_servicio` − `descuento`. La tienda recibe además `pagado_por_mdr` (lo que
+  MDR Market le paga por ese descuento; `0.00` si el pedido se canceló o rechazó).
 
 `GET /pedidos` — mis pedidos (de a 20, con `total_items`).
 `POST /pedidos/{id}/cancelar` `{ "motivo": "…" }` — solo mientras está `pendiente`.
@@ -726,7 +798,7 @@ Antes de recibir un pedido → **422** "Solo puedes reseñar después de recibir
 | `POST /negocios/{id}` | Editar perfil (multipart; `foto` opcional). Campos de `POST /negocios` + `tiempo_preparacion_min`, `pedido_minimo` |
 | `PATCH …/abierto` `{abierto}` | Abrir o cerrar ahora (cerrado no recibe pedidos) |
 | `PUT …/horario` | `{"horarios": [{"dia_semana": 1, "hora_apertura": "08:00", "hora_cierre": "20:00"}]}` (1 = lunes) |
-| `GET …/resumen` | Pedidos nuevos y en curso, montos de hoy y del mes, productos activos, `productos_sin_stock`, `productos_agotados` (hasta 5 nombres, para el aviso "Stock insuficiente") y `unidades_en_stock` |
+| `GET …/resumen` | Pedidos nuevos y en curso, montos de hoy y del mes, productos activos, `productos_sin_stock`, `productos_agotados` (hasta 5 nombres, para el aviso "Stock insuficiente"), `unidades_en_stock` y `pagado_por_mdr_mes` (cupones y saldo MDR de sus pedidos entregados del mes, que pone MDR Market) |
 | `GET …/productos` | Mis productos (también los ocultos), con `costo`, `stock`, `disponible`, `categoria_vehiculo_id` |
 | `POST …/productos` | Nuevo (multipart): `nombre`, `categoria_id` (**subcategoría**), `precio`, `costo`, `precio_oferta`, `oferta_fin`, **`stock` (obligatorio, al menos 1)**, `disponible` (1/0), `categoria_vehiculo_id` (1 moto · 2 auto · 3 camión), `foto` |
 | `POST …/productos/{p}` | Editar (multipart, mismos campos; `stock` obligatorio, 0 o más) |

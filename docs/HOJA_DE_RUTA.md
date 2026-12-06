@@ -25,13 +25,14 @@ trabajo que falta es **API (Laravel) + pantallas (Flutter)**.
 | — | Chat del pedido | Cliente, tienda y repartidor hablan dentro del pedido; los mensajes se borran solos unos días después |
 | — | Pago con QR | La tienda sube el QR de su banco, el cliente paga y envía el comprobante, y la tienda lo confirma o lo rechaza; devoluciones marcadas en la app |
 | — | Favoritos | Corazón en tiendas y productos, "Mis favoritos" en la cuenta y "Tus tiendas favoritas" en el inicio |
+| — | Cupones y saldo MDR | Cupones que crea el administrador (porcentaje o monto, compra mínima, una tienda, primer pedido, usos y fechas) y saldo MDR para pagar productos: se gana invitando a un amigo (10 Bs cada uno), con el vuelto del 2 % de cada pedido y con regalos del administrador. Los dos los paga MDR Market (se restan de la comisión de la tienda); si el pedido se cancela, el saldo vuelve |
 | — | Link de cada tienda | Dirección propia (`/t/nombre-tienda`) con vista previa para WhatsApp y afiche con QR para imprimir; los pedidos de clientes que entran por ahí pagan 0 % de comisión durante 30 días (editable en `/admin`); "Tu link" en la app de la tienda con lo que trajo el mes |
 
 **Entrega:** todo pedido lo lleva un repartidor de la app (módulo 8): lo acepta
 cuando está "listo", lo recoge y lo entrega con el PIN. El local no tiene
 delivery propio: llega hasta "listo" y, mientras nadie lo toma, puede cancelarlo.
 
-**Pruebas:** 291 de la API (`php artisan test`, base `mdrmarket_prueba`, 5-dic-2026), incluidas pruebas de ataque (`SeguridadTest`), más las nuevas de cuenta y privacidad, y las de la app con datos falsos (`flutter test`).
+**Pruebas:** 306 de la API (`php artisan test`, base `mdrmarket_prueba`, 6-dic-2026), incluidas pruebas de ataque (`SeguridadTest`) y las de cupones y saldo (`CuponesSaldoTest`), y 332 de la app con datos falsos (`flutter test`).
 
 ---
 

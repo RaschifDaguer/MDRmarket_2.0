@@ -41,6 +41,10 @@ class BitacoraAdmin extends Model
         'tarifa_envio_creada' => 'Creó una tarifa de envío',
         'tarifa_envio_editada' => 'Editó una tarifa de envío',
         'tarifa_envio_eliminada' => 'Eliminó una tarifa de envío',
+        'cupon_creado' => 'Creó un cupón',
+        'cupon_editado' => 'Editó un cupón',
+        'cupon_eliminado' => 'Eliminó un cupón',
+        'saldo_regalado' => 'Regaló saldo MDR',
     ];
 
     public const ENTIDADES = [
@@ -52,6 +56,7 @@ class BitacoraAdmin extends Model
         'reporte' => 'Reporte',
         'configuracion' => 'Configuración',
         'tarifa_envio' => 'Tarifa de envío',
+        'cupon' => 'Cupón',
     ];
 
     public function admin(): BelongsTo

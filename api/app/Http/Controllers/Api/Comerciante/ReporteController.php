@@ -48,6 +48,12 @@ class ReporteController extends Controller
             // "+18 % que ayer". Null si ayer no vendió (no hay con qué comparar).
             'variacion_ventas_pct' => $this->variacion((float) $totalesHoy['ventas'], (float) $totalesAyer['ventas']),
             'mes' => $this->totales($this->filas($negocio, $inicioMes, $hoy, 'anio')),
+            // Descuentos de cupones y saldo MDR en sus pedidos entregados del mes: los
+            // pone MDR Market y se restan de la comisión (ver Cupones y Saldo).
+            'pagado_por_mdr_mes' => $this->dinero($negocio->pedidos()
+                ->where('estado', 'entregado')
+                ->where('entregado_en', '>=', $ahora->startOfMonth()->utc())
+                ->sum('descuento')),
             'umbral_poco_stock' => $umbral,
             'productos_poco_stock' => (clone $pocoStock)->count(),
             'poco_stock' => (clone $pocoStock)->orderBy('stock')->orderBy('nombre')->limit(10)

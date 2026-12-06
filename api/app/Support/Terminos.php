@@ -13,9 +13,9 @@ use App\Models\Configuracion;
  */
 class Terminos
 {
-    public const VERSION = '2026-12-05';
+    public const VERSION = '2026-12-06';
 
-    public const ACTUALIZADO = '5 de diciembre de 2026';
+    public const ACTUALIZADO = '6 de diciembre de 2026';
 
     /** Lo que se acepta con la casilla al crear la cuenta. */
     public const DECLARACION = 'Acepto los Términos y condiciones de MDR Market.';
@@ -123,6 +123,9 @@ class Terminos
                         : 'Si un cliente entra a MDR Market por el link propio de tu tienda o escaneando tu afiche, sus '
                             ."pedidos a tu tienda pagan una comisión del {$comisionLink} % durante {$diasLink} días desde la "
                             .'última vez que entró por ese link.',
+                    'Los cupones y el saldo MDR que usa un cliente los paga MDR Market, no tu tienda: le cobras al '
+                    .'cliente el total con el descuento y MDR Market te reconoce ese monto, que se resta de la comisión '
+                    .'que le debes. Si el descuento es mayor que la comisión, MDR Market te paga la diferencia.',
                     'Las licorerías y farmacias deben mantener sus permisos vigentes. Si vencen o son revocados, sus '
                     .'productos pueden salir del catálogo.',
                     'Si recibes pagos con QR, sube el QR de cobro de una cuenta a tu nombre o a nombre de tu negocio. '
@@ -149,6 +152,16 @@ class Terminos
                     .'y lo marca en la app. Si no te llega, repórtalo desde el pedido.',
                     'Puedes cancelar un pedido mientras el negocio no lo haya aceptado. Los pedidos que nadie acepta o que no '
                     .'se pagan a tiempo se cancelan solos.',
+                    'Cupones: MDR Market publica cupones de descuento con sus condiciones (compra mínima, fecha de '
+                    .'vencimiento, tienda, cuántas veces se usan). El descuento es solo sobre los productos: el envío se paga '
+                    .'completo. Si el pedido se cancela, el cupón se puede volver a usar.',
+                    'Saldo MDR: es un saldo dentro de la aplicación que ganas invitando a amigos (los dos ganan cuando tu '
+                    .'amigo recibe su primer pedido), con regalos de MDR Market y con un porcentaje de vuelto de tus pedidos '
+                    .'recibidos. Los montos vigentes se muestran en la app. Solo sirve para pagar productos en MDR Market: no '
+                    .'es dinero, no se retira, no se transfiere y se pierde si eliminas tu cuenta. Si cancelan un pedido en '
+                    .'el que lo usaste, vuelve a tu saldo.',
+                    'MDR Market puede anular cupones o saldo conseguidos con trampas (cuentas falsas, pedidos falsos o '
+                    .'invitarse a uno mismo) y suspender esas cuentas.',
                 ],
             ],
             [

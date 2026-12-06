@@ -39,4 +39,8 @@ SELECT '2026-12-05_pago_qr_con_comprobante.sql',
 UNION ALL
 SELECT '2026-12-05_link_propio_de_tienda.sql',
        (SELECT COUNT(*) > 0 FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'llegada_link');
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'llegada_link')
+UNION ALL
+SELECT '2026-12-06_cupones_y_saldo.sql',
+       (SELECT COUNT(*) > 0 FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'movimiento_saldo');

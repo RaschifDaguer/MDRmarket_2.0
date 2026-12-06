@@ -43,6 +43,11 @@ class Pedido extends Model
         'costo_envio',
         'tarifa_servicio',
         'descuento',
+        // descuento = descuento_cupon + saldo_usado (los paga MDR Market: ver Cupones y Saldo).
+        'cupon_id',
+        'cupon_codigo',
+        'descuento_cupon',
+        'saldo_usado',
         'comision_plataforma',
         // app | link_tienda (el cliente entró por el link de la tienda: ver LinkTienda)
         'origen',
@@ -71,6 +76,8 @@ class Pedido extends Model
             'costo_envio' => 'decimal:2',
             'tarifa_servicio' => 'decimal:2',
             'descuento' => 'decimal:2',
+            'descuento_cupon' => 'decimal:2',
+            'saldo_usado' => 'decimal:2',
             'total' => 'decimal:2',
             'comision_plataforma' => 'decimal:2',
             'paga_con' => 'decimal:2',

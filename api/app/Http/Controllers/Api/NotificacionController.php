@@ -71,7 +71,7 @@ class NotificacionController extends Controller
             'cuerpo' => $n->cuerpo,
             'pedido_id' => $n->pedido_id,
             // Qué pantalla abre: el pedido del cliente, el de la tienda o el del repartidor (igual que el push).
-            'ruta' => $pedido === null ? null : PushWeb::ruta($n, $pedido),
+            'ruta' => $pedido === null && $n->tipo !== 'saldo_ganado' ? null : PushWeb::ruta($n, $pedido),
             'leida' => $n->leida_en !== null,
             'leida_en' => $n->leida_en,
             'created_at' => $n->created_at,

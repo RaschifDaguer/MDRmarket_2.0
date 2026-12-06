@@ -9,11 +9,14 @@ use App\Models\Negocio;
 use App\Models\Notificacion;
 use App\Models\Pedido;
 use App\Models\Producto;
+use App\Models\Usuario;
+use App\Support\Cupones;
 use App\Support\Envio;
 use App\Support\FlujoPedido;
 use App\Support\LinkTienda;
 use App\Support\PagoQr;
 use App\Support\PermisosNegocio;
+use App\Support\Saldo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -78,6 +81,9 @@ class PedidoController extends Controller
             // 1) "Sí, soy mayor de 18 años". 2) Acepta la declaración de compra bajo su responsabilidad.
             'confirma_mayor_edad' => ['nullable', 'boolean'],
             'acepta_declaracion' => ['nullable', 'boolean'],
+            // Cupón de descuento y saldo MDR: los paga MDR Market (ver Cupones y Saldo).
+            'cupon' => ['nullable', 'string', 'max:30'],
+            'usar_saldo' => ['nullable', 'boolean'],
         ], [
             'items.required' => 'Tu carrito está vacío.',
             'direccion.required_without' => 'Elige o escribe la dirección de entrega.',
@@ -151,15 +157,30 @@ class PedidoController extends Controller
         $origen = LinkTienda::origenPara($usuario, $negocio);
         $comisionPct = LinkTienda::comisionPct($origen);
 
-        // Con cuánto paga: al menos el total (productos + envío + servicio).
-        $total = round($subtotal + (float) $envio['costo_envio'] + (float) $envio['tarifa_servicio'], 2);
-        if (isset($datos['paga_con']) && (float) $datos['paga_con'] < $total) {
-            throw ValidationException::withMessages([
-                'paga_con' => 'Tiene que ser al menos el total del pedido: Bs '.number_format($total, 2).'.',
-            ]);
-        }
+        $pedido = DB::transaction(function () use ($request, $usuario, $negocio, $direccion, $datos, $latitud, $longitud, $items, $catalogo, $subtotal, $categoriaVehiculo, $envio, $comisionPct, $origen, $soloMayores) {
+            // Cupón y saldo MDR, solo sobre los productos (el envío se paga completo).
+            // Se bloquean el cupón y el usuario: dos pedidos a la vez no usan el
+            // último uso del cupón ni el mismo saldo.
+            $cupon = null;
+            $descuentoCupon = 0.0;
+            if (filled($datos['cupon'] ?? null)) {
+                $cupon = Cupones::buscar($datos['cupon'], bloquear: true);
+                $descuentoCupon = Cupones::descuento($cupon, $usuario, $negocio, $subtotal);
+            }
+            $saldoUsado = 0.0;
+            if ($request->boolean('usar_saldo')) {
+                $saldo = (float) Usuario::lockForUpdate()->whereKey($usuario->id)->value('saldo');
+                $saldoUsado = round(max(0, min($saldo, $subtotal - $descuentoCupon)), 2);
+            }
 
-        $pedido = DB::transaction(function () use ($usuario, $negocio, $direccion, $datos, $latitud, $longitud, $items, $catalogo, $subtotal, $categoriaVehiculo, $envio, $comisionPct, $origen, $soloMayores) {
+            // Con cuánto paga: al menos el total (productos + envío + servicio − descuentos).
+            $total = round($subtotal + (float) $envio['costo_envio'] + (float) $envio['tarifa_servicio'] - $descuentoCupon - $saldoUsado, 2);
+            if (isset($datos['paga_con']) && (float) $datos['paga_con'] < $total) {
+                throw ValidationException::withMessages([
+                    'paga_con' => 'Tiene que ser al menos el total del pedido: Bs '.number_format($total, 2).'.',
+                ]);
+            }
+
             $pedido = Pedido::create([
                 'comprador_id' => $usuario->id,
                 'negocio_id' => $negocio->id,
@@ -174,6 +195,12 @@ class PedidoController extends Controller
                 'subtotal' => $subtotal,
                 'costo_envio' => $envio['costo_envio'],
                 'tarifa_servicio' => $envio['tarifa_servicio'],
+                'descuento' => round($descuentoCupon + $saldoUsado, 2),
+                'cupon_id' => $cupon?->id,
+                'cupon_codigo' => $cupon?->codigo,
+                'descuento_cupon' => $descuentoCupon,
+                'saldo_usado' => $saldoUsado,
+                // Sobre el precio completo: el descuento lo pone MDR Market, no la tienda.
                 'comision_plataforma' => round($subtotal * $comisionPct / 100, 2),
                 'origen' => $origen,
                 'metodo_pago' => $datos['metodo_pago'],
@@ -193,6 +220,10 @@ class PedidoController extends Controller
                     'cantidad' => $item['cantidad'],
                     'notas' => $item['notas'] ?? null,
                 ]);
+            }
+
+            if ($saldoUsado > 0) {
+                Saldo::mover($usuario->id, -$saldoUsado, 'pago', "Usaste tu saldo en el pedido #{$pedido->id}", ['pedido_id' => $pedido->id]);
             }
 
             $pedido->registrarEstado(null, 'pendiente', $usuario->id, 'cliente');

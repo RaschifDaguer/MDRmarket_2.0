@@ -167,6 +167,9 @@ class EliminarCuenta
             'app_authentication_secret' => null,
             'app_authentication_recovery_codes' => null,
             'remember_token' => null,
+            // El saldo MDR no se retira: se pierde al eliminar la cuenta (Términos, punto 9).
+            'saldo' => 0,
+            'codigo_invitacion' => null,
         ])->save();
 
         $usuario->tokens()->delete();
