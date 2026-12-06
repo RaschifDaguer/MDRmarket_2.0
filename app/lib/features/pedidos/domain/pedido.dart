@@ -216,6 +216,8 @@ class Pedido {
     this.chatSinLeer = 0,
     this.chatMensajes = 0,
     this.chatAbierto = false,
+    this.origen = 'app',
+    this.comision,
   });
 
   final int id;
@@ -310,6 +312,15 @@ class Pedido {
   final int chatMensajes;
   final bool chatAbierto;
 
+  /// Por dónde llegó el cliente: 'app' o 'link_tienda' (entró por el link
+  /// propio de la tienda: paga la comisión del link, normalmente 0 %).
+  final String origen;
+
+  /// Comisión de MDR Market en este pedido (solo la ve la tienda).
+  final double? comision;
+
+  bool get porLinkDeTienda => origen == 'link_tienda';
+
   /// Se muestra el botón del chat: para escribir, o para leer lo que se habló.
   bool get conChat => chatAbierto || chatMensajes > 0;
 
@@ -396,6 +407,8 @@ class Pedido {
       soloMayores: json['solo_mayores'] == true,
       cambio: json['cambio'] == null ? null : Formato.numero(json['cambio']),
       ahorro: Formato.numero(json['ahorro']),
+      origen: (json['origen'] as String?) ?? 'app',
+      comision: json['comision'] == null ? null : Formato.numero(json['comision']),
       repartidorId: (resenas?['repartidor_id'] as num?)?.toInt(),
       resenaRepartidor: resenas?['repartidor'] is Map
           ? MiResena.fromJson(resenas!['repartidor'] as Map<String, dynamic>)

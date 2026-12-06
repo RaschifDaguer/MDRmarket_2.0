@@ -103,6 +103,7 @@ class EliminarCuenta
         DB::table('dispositivo')->where('usuario_id', $usuario->id)->delete();
         DB::table('notificacion')->where('usuario_id', $usuario->id)->delete();
         DB::table('favorito')->where('usuario_id', $usuario->id)->delete();
+        DB::table('llegada_link')->where('usuario_id', $usuario->id)->delete();
         // Su rastro GPS como repartidor (de todos modos se borra solo a los días).
         DB::table('ubicacion_repartidor')->where('repartidor_id', $usuario->id)->delete();
         // Chats: lo que escribió y las conversaciones completas de sus compras

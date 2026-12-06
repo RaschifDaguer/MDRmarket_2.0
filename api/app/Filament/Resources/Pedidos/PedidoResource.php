@@ -182,6 +182,9 @@ class PedidoResource extends Resource
                     TextEntry::make('tarifa_servicio')->label('Servicio')->money('BOB'),
                     TextEntry::make('total')->money('BOB')->weight('bold'),
                     TextEntry::make('comision_plataforma')->label('Comisión (al negocio)')->money('BOB'),
+                    // link_tienda: el cliente entró por el link propio de la tienda (paga la comisión del link).
+                    TextEntry::make('origen')->label('Llegó por')
+                        ->formatStateUsing(fn (?string $state) => $state === 'link_tienda' ? 'El link de la tienda' : 'La app'),
                     TextEntry::make('distancia_km')->label('Distancia')->suffix(' km')->placeholder('—'),
                 ]),
             Section::make('Productos')

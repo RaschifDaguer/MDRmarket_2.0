@@ -14,7 +14,7 @@ import '../../domain/horario.dart';
 import '../../domain/negocio.dart';
 import '../../../notificaciones/presentation/activar_notificaciones.dart';
 
-/// "Más": el aviso de las entregas, perfil, horario, calificaciones, compras
+/// "Más": el aviso de las entregas, perfil, tu link, horario, calificaciones, compras
 /// y gastos, documentos, cambiar a la vista cliente y cerrar sesión.
 class MasTab extends ConsumerWidget {
   const MasTab({super.key, required this.negocio});
@@ -78,6 +78,13 @@ class MasTab extends ConsumerWidget {
         'Perfil de la tienda',
         'Logo, nombre, ubicación y descripción',
         '/negocio/perfil',
+        null,
+      ),
+      (
+        Icons.link,
+        'Tu link para compartir',
+        'Compártelo o imprime tu afiche con QR: esos pedidos pagan menos comisión',
+        '/negocio/link',
         null,
       ),
       (Icons.schedule, 'Horario', resumenHorario(negocio.horarios), '/negocio/horario', null),

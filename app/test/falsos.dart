@@ -38,6 +38,8 @@ import 'package:mdrmarket/features/comerciante/domain/negocio.dart';
 import 'package:mdrmarket/features/comerciante/presentation/widgets/fotos_producto.dart';
 import 'package:mdrmarket/features/favoritos/data/favoritos_repository.dart';
 import 'package:mdrmarket/features/favoritos/domain/favoritos.dart';
+import 'package:mdrmarket/features/link_tienda/data/link_tienda_repository.dart';
+import 'package:mdrmarket/features/link_tienda/domain/mi_link.dart';
 import 'package:mdrmarket/features/notificaciones/data/notificaciones_repository.dart';
 import 'package:mdrmarket/features/notificaciones/domain/notificacion.dart';
 import 'package:mdrmarket/features/pedidos/data/pedidos_repository.dart';
@@ -240,8 +242,12 @@ Pedido pedidoDeEjemplo({
   int chatMensajes = 0,
   bool? chatAbierto,
   PagoQr? pagoQr,
+  String origen = 'app',
+  double? comision,
 }) {
   return Pedido(
+    origen: origen,
+    comision: comision,
     chatSinLeer: chatSinLeer,
     chatMensajes: chatMensajes,
     // Como la API: se escribe mientras el pedido está en curso.
@@ -1109,7 +1115,9 @@ List overridesFalsos({
   /// Guardar una imagen en la galería (el QR de la tienda). Por defecto, sin hacer nada.
   GuardarImagen? guardarImagen,
   FavoritosFalso? favoritos,
+  LinkTiendaFalso? linkTienda,
 }) => [
+  linkTiendaRepositoryProvider.overrideWithValue(linkTienda ?? LinkTiendaFalso()),
   favoritosRepositoryProvider.overrideWithValue(favoritos ?? FavoritosFalso()),
   guardarImagenProvider.overrideWithValue(guardarImagen ?? (_, _) async => 'QR guardado en tu galería'),
   // Elegir la captura de un comprobante o del QR (sin galería).
@@ -1195,6 +1203,52 @@ class PerfilFalso extends PerfilRepository {
     if (errorSubir != null) throw errorSubir!;
     subidos.add((tipo: tipo, venceEn: venceEn));
   }
+}
+
+/// "Tu link" de Pollos Marta: abre la tienda; sus pedidos por el link no pagan comisión.
+const linkDePrueba = MiLink(
+  slug: 'pollos-marta',
+  url: 'https://mdr.test/t/pollos-marta',
+  urlAfiche: 'https://mdr.test/t/pollos-marta/afiche',
+  disponible: true,
+  comisionPct: 10,
+  comisionLinkPct: 0,
+  dias: 30,
+);
+
+/// Link propio de la tienda sin internet: anota los cambios y las llegadas.
+/// "admin" está reservado (422, como la API).
+class LinkTiendaFalso extends LinkTiendaRepository {
+  LinkTiendaFalso({this.link = linkDePrueba}) : super(Dio());
+
+  MiLink link;
+
+  /// Tiendas a las que se avisó que el cliente entró por su link.
+  final llegadas = <int>[];
+
+  /// Cómo se pidió que termine el link, en orden.
+  final cambios = <String>[];
+
+  @override
+  Future<MiLink> miLink(int negocioId) async => link;
+
+  @override
+  Future<MiLink> cambiarSlug(int negocioId, String slug) async {
+    if (slug == 'admin') throw error422('slug', 'Ese nombre está reservado. Elige otro.');
+    cambios.add(slug);
+    return link = MiLink(
+      slug: slug,
+      url: '${link.base}$slug',
+      urlAfiche: '${link.base}$slug/afiche',
+      disponible: link.disponible,
+      comisionPct: link.comisionPct,
+      comisionLinkPct: link.comisionLinkPct,
+      dias: link.dias,
+    );
+  }
+
+  @override
+  Future<void> registrarLlegada(int tiendaId) async => llegadas.add(tiendaId);
 }
 
 /// Un 422 como lo manda Laravel: un mensaje por campo.

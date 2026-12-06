@@ -6,6 +6,7 @@ import '../../../core/formato/formato.dart';
 import '../../../core/theme/app_espacios.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../favoritos/presentation/boton_favorito.dart';
+import '../../link_tienda/data/link_tienda_repository.dart';
 import '../data/catalogo_repository.dart';
 import '../domain/producto.dart';
 import '../domain/tienda.dart';
@@ -14,16 +15,24 @@ import 'widgets/tarjetas_catalogo.dart';
 
 /// Página de un negocio: datos, horario, sus productos y reseñas.
 class TiendaScreen extends ConsumerWidget {
-  const TiendaScreen({super.key, required this.tiendaId});
+  const TiendaScreen({super.key, required this.tiendaId, this.porLink = false});
 
   final int tiendaId;
+
+  /// Se abrió desde el link propio de la tienda (o su afiche): se le avisa a
+  /// la API, para cobrarle a la tienda la comisión del link.
+  final bool porLink;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detalle = ref.watch(tiendaDetalleProvider(tiendaId));
+    if (porLink) ref.watch(llegadaLinkProvider(tiendaId));
 
     return detalle.when(
-      loading: () => const Pantalla(titulo: 'Negocio', child: Center(child: CircularProgressIndicator())),
+      loading: () => const Pantalla(
+        titulo: 'Negocio',
+        child: Center(child: CircularProgressIndicator()),
+      ),
       error: (e, _) => Pantalla(
         titulo: 'Negocio',
         child: VistaError(error: e, alReintentar: () => ref.invalidate(tiendaDetalleProvider(tiendaId))),
@@ -43,12 +52,14 @@ class TiendaScreen extends ConsumerWidget {
               _Productos(productos: d.productos),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(AppEspacios.m, AppEspacios.s, AppEspacios.m, AppEspacios.xl),
-                sliver: SliverList.list(children: [
-                  Text('Reseñas (${d.tienda.totalResenas})', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppEspacios.s),
-                  if (d.resenas.isEmpty) const Text('Todavía nadie lo calificó.'),
-                  for (final r in d.resenas) ...[TarjetaResena(resena: r), const SizedBox(height: AppEspacios.s)],
-                ]),
+                sliver: SliverList.list(
+                  children: [
+                    Text('Reseñas (${d.tienda.totalResenas})', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: AppEspacios.s),
+                    if (d.resenas.isEmpty) const Text('Todavía nadie lo calificó.'),
+                    for (final r in d.resenas) ...[TarjetaResena(resena: r), const SizedBox(height: AppEspacios.s)],
+                  ],
+                ),
               ),
             ],
           ),
@@ -181,7 +192,9 @@ class _ProductosState extends State<_Productos> {
   @override
   Widget build(BuildContext context) {
     final categorias = {for (final p in widget.productos) ?p.categoria}.toList()..sort();
-    final visibles = _categoria == null ? widget.productos : widget.productos.where((p) => p.categoria == _categoria).toList();
+    final visibles = _categoria == null
+        ? widget.productos
+        : widget.productos.where((p) => p.categoria == _categoria).toList();
 
     return SliverMainAxisGroup(
       slivers: [
@@ -228,26 +241,29 @@ class _ProductosState extends State<_Productos> {
         else
           SliverPadding(
             padding: const EdgeInsets.all(AppEspacios.m),
-            sliver: SliverLayoutBuilder(builder: (context, limites) {
-              final columnas = columnasPara(limites.crossAxisExtent);
-              return SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columnas,
-                  mainAxisSpacing: AppEspacios.m - 4,
-                  crossAxisSpacing: AppEspacios.m - 4,
-                  mainAxisExtent: (limites.crossAxisExtent - (columnas - 1) * 12) / columnas * 3 / 4 +
-                      MediaQuery.textScalerOf(context).scale(104),
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => TarjetaProducto(
-                    producto: visibles[i],
-                    mostrarNegocio: false,
-                    alTocar: () => context.push('/producto/${visibles[i].id}'),
+            sliver: SliverLayoutBuilder(
+              builder: (context, limites) {
+                final columnas = columnasPara(limites.crossAxisExtent);
+                return SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columnas,
+                    mainAxisSpacing: AppEspacios.m - 4,
+                    crossAxisSpacing: AppEspacios.m - 4,
+                    mainAxisExtent:
+                        (limites.crossAxisExtent - (columnas - 1) * 12) / columnas * 3 / 4 +
+                        MediaQuery.textScalerOf(context).scale(104),
                   ),
-                  childCount: visibles.length,
-                ),
-              );
-            }),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, i) => TarjetaProducto(
+                      producto: visibles[i],
+                      mostrarNegocio: false,
+                      alTocar: () => context.push('/producto/${visibles[i].id}'),
+                    ),
+                    childCount: visibles.length,
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );
